@@ -30,7 +30,8 @@ public sealed partial class ChatWindow
         var iconY = MathF.Round((height - iconSize) / 2f);
         var iconGap = 2f * S;
         var settingsX = RightButtonX(size.X, FontAwesomeIcon.Cog, iconSize);
-        var pinX = settingsX - iconSize - iconGap;
+        var hideX = settingsX - iconSize - iconGap;
+        var pinX = hideX - iconSize - iconGap;
         var searchX = pinX - iconSize - iconGap;
         var available = searchX - 4f * S;
 
@@ -83,6 +84,11 @@ public sealed partial class ChatWindow
             Cfg.Locked = !Cfg.Locked;
             Cfg.Save();
         }
+
+        // Masque BetterChat (le chat du jeu revient) ; /bchat ou les réglages le réaffichent.
+        ImGui.SetCursorPos(new Vector2(hideX, iconY));
+        if (IconButton("##hide", FontAwesomeIcon.EyeSlash, iconSize))
+            plugin.ToggleChat();
 
         ImGui.SetCursorPos(new Vector2(settingsX, iconY));
         if (IconButton("##settings", FontAwesomeIcon.Cog, iconSize))
