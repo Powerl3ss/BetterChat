@@ -81,7 +81,12 @@ public sealed partial class ChatWindow : Window, IDisposable
     public void Dispose() => chatFont?.Dispose();
 
     /// <summary>Le joueur a appuyé sur la touche qui ouvre le chat : la saisie de la fenêtre principale la reçoit.</summary>
-    public void OnGameActivated(string? text) => input.OnGameActivated(text);
+    /// <summary>La touche du chat : elle réaffiche aussi le chat s'il était masqué par le bouton de l'en-tête.</summary>
+    public void OnGameActivated(string? text)
+    {
+        plugin.ChatCollapsed = false;
+        input.OnGameActivated(text);
+    }
 
     /// <summary>Vrai si la fenêtre a été dessinée à l'instant : sinon, seule la zone de saisie du jeu peut servir.</summary>
     public bool IsShownNow => IsOpen && (DateTime.UtcNow - lastDraw).TotalSeconds < 0.5;
@@ -96,7 +101,7 @@ public sealed partial class ChatWindow : Window, IDisposable
 
     public override bool DrawConditions()
     {
-        if (Plugin.CurrentCharacterId != 0 && !HiddenByGame)
+        if (Plugin.CurrentCharacterId != 0 && !HiddenByGame && !plugin.ChatCollapsed)
             return true;
 
         input.ReleaseFocus();

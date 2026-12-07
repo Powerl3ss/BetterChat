@@ -49,7 +49,7 @@ public sealed class DetachedTabWindow : Window
 
     public override bool DrawConditions()
     {
-        if (Cfg.ChatVisible && Plugin.CurrentCharacterId != 0 && !HiddenByGame)
+        if (Cfg.ChatVisible && Plugin.CurrentCharacterId != 0 && !HiddenByGame && !plugin.ChatCollapsed)
             return true;
 
         input.ReleaseFocus();

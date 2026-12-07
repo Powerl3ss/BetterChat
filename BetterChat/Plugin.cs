@@ -171,7 +171,8 @@ public sealed class Plugin : IDalamudPlugin
         WindowSystem.AddWindow(configWindow);
 
         Game.Activated += chatWindow.OnGameActivated;
-        Game.CanTakeActivation = () => chatWindow.IsShownNow && !ChatWindow.HiddenByGame;
+        // Masqué par le bouton de l'en-tête, le chat reprend quand même la touche Entrée : elle le réaffiche.
+        Game.CanTakeActivation = () => (chatWindow.IsShownNow || (ChatCollapsed && chatWindow.IsOpen)) && !ChatWindow.HiddenByGame;
         Game.BlockActivation = () => ChatWindow.HiddenByGame;
 
         var commandInfo = new CommandInfo(OnCommand)
@@ -233,7 +234,11 @@ public sealed class Plugin : IDalamudPlugin
                 Print(DiagnosticLine());
                 break;
             default:
-                ToggleChat();
+                // Masqué par le bouton de l'en-tête : /bchat le réaffiche au lieu de rendre la main au chat du jeu.
+                if (ChatCollapsed && Configuration.ChatVisible)
+                    ChatCollapsed = false;
+                else
+                    ToggleChat();
                 break;
         }
     }
@@ -749,8 +754,15 @@ public sealed class Plugin : IDalamudPlugin
         configWindow.IsOpen = true;
     }
 
+    /// <summary>
+    /// Tout le chat est masqué (fenêtre principale et onglets détachés) sans que celui du jeu revienne. Entrée ou
+    /// /bchat le réaffichent. Pas enregistré : au prochain lancement, le chat est là.
+    /// </summary>
+    public bool ChatCollapsed { get; set; }
+
     public void ToggleChat()
     {
+        ChatCollapsed = false;
         chatWindow.Toggle();
         Configuration.ChatVisible = chatWindow.IsOpen;
         Configuration.Save();

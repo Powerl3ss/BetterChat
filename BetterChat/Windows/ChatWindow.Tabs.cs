@@ -85,10 +85,10 @@ public sealed partial class ChatWindow
             Cfg.Save();
         }
 
-        // Masque BetterChat (le chat du jeu revient) ; /bchat ou les réglages le réaffichent.
+        // Masque tout le chat, sans faire revenir celui du jeu. Entrée ou /bchat le réaffichent.
         ImGui.SetCursorPos(new Vector2(hideX, iconY));
         if (IconButton("##hide", FontAwesomeIcon.EyeSlash, iconSize))
-            plugin.ToggleChat();
+            plugin.ChatCollapsed = true;
 
         ImGui.SetCursorPos(new Vector2(settingsX, iconY));
         if (IconButton("##settings", FontAwesomeIcon.Cog, iconSize))
