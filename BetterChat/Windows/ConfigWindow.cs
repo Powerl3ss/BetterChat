@@ -19,9 +19,9 @@ namespace BetterChat.Windows;
 /// <summary>Roue flottante et éditeur de la rubrique sélectionnée.</summary>
 public sealed partial class ConfigWindow : Window, IDisposable
 {
-    private enum Page { Home, Tabs, Context, Display, Alerts, Players, History, About }
+    private enum Page { Home, Tabs, Context, Display, Alerts, Players, History }
 
-    private static readonly Page[] Sections = { Page.Home, Page.Tabs, Page.Context, Page.Display, Page.Alerts, Page.Players, Page.History, Page.About };
+    private static readonly Page[] Sections = { Page.Home, Page.Tabs, Page.Context, Page.Display, Page.Alerts, Page.Players, Page.History };
     private readonly Powerl3ss.Settings.SettingsDial dial = new(Plugin.PluginInterface.UiBuilder.FontAtlas,
         (FontAwesomeIcon.Home, "Accueil"),
         (FontAwesomeIcon.Columns, "Onglets"),
@@ -29,10 +29,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
         (FontAwesomeIcon.Palette, "Affichage"),
         (FontAwesomeIcon.Bell, "Alertes"),
         (FontAwesomeIcon.Users, "Joueurs"),
-        (FontAwesomeIcon.ShieldAlt, "Anti-spam"),
-        (FontAwesomeIcon.InfoCircle, "À propos"));
-
-    private const string RepoUrl = "https://github.com/Powerl3ss/BetterChat";
+        (FontAwesomeIcon.ShieldAlt, "Anti-spam"));
 
     private readonly Plugin plugin;
     private Configuration Cfg => plugin.Configuration;
@@ -48,8 +45,6 @@ public sealed partial class ConfigWindow : Window, IDisposable
     private IDisposable? windowStyle;
     private IDisposable? windowColors;
 
-    private Task<IDalamudTextureWrap?>? logoTask;
-
     public ConfigWindow(Plugin plugin)
         : base("BetterChat | Réglages###BetterChatSettings",
                ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar |
@@ -57,14 +52,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
     {
         this.plugin = plugin;
         SizeCondition = ImGuiCond.Always;
-
-        // Vraies polices de grande taille (au lieu d'agrandir le texte, ce qui le rend flou).
-        var atlas = Plugin.PluginInterface.UiBuilder.FontAtlas;
-        // La police par défaut est dessinée à des tailles fixes : toute autre taille est étirée et devient floue.
-        heroFont = atlas.NewDelegateFontHandle(e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(24f)));
     }
-
-    private readonly IFontHandle heroFont;
 
     // Tailles en pixels "non mis à l'échelle" (Dalamud applique l'échelle de l'interface).
     private const float HeaderHeight = 44f;
@@ -92,9 +80,6 @@ public sealed partial class ConfigWindow : Window, IDisposable
     {
         FlushSave();
         dial.Dispose();
-        heroFont.Dispose();
-        if (logoTask is { IsCompletedSuccessfully: true })
-            logoTask.Result?.Dispose();
     }
 
     /// <summary>Ouvre directement la page des onglets, sur l'onglet affiché.</summary>
@@ -169,41 +154,6 @@ public sealed partial class ConfigWindow : Window, IDisposable
             IsOpen = false;
     }
 
-    private void DrawLogo(float size)
-    {
-        logoTask ??= LoadLogoAsync();
-        if (logoTask is { IsCompletedSuccessfully: true, Result: { } logo })
-        {
-            ImGui.Image(logo.Handle, new Vector2(size, size));
-            return;
-        }
-
-        // Le temps que le logo charge : pastille avec une icône de bulle.
-        var min = ImGui.GetCursorScreenPos();
-        var max = min + new Vector2(size, size);
-        ImGui.GetWindowDrawList().AddRectFilled(min, max, Col(Accent), 8f * S);
-        DrawIconCentered(FontAwesomeIcon.CommentDots, min, max, OnAccent);
-        ImGui.Dummy(new Vector2(size, size));
-    }
-
-    private static async Task<IDalamudTextureWrap?> LoadLogoAsync()
-    {
-        try
-        {
-            await using var stream = typeof(ConfigWindow).Assembly.GetManifestResourceStream("BetterChat.icon.png");
-            if (stream == null)
-                return null;
-            using var memory = new MemoryStream();
-            await stream.CopyToAsync(memory);
-            return await Plugin.TextureProvider.CreateFromImageAsync(memory.ToArray());
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.Debug(ex, "Logo introuvable");
-            return null;
-        }
-    }
-
     private void DrawPage()
     {
         var pad = PanelGap;
@@ -227,7 +177,6 @@ public sealed partial class ConfigWindow : Window, IDisposable
             case Page.Alerts: DrawAlertsPage(); break;
             case Page.Players: DrawPlayersPage(); break;
             case Page.History: DrawHistoryPage(); break;
-            case Page.About: DrawAboutPage(); break;
         }
         // La page s'arrête au bas de son dernier élément, sans marge en plus.
         ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X, ImGui.GetItemRectMax().Y));
@@ -1167,60 +1116,4 @@ public sealed partial class ConfigWindow : Window, IDisposable
             SaveSoon();
     }
 
-    // =================================================================== À propos
-
-    private void DrawAboutPage()
-    {
-        var version = Plugin.PluginInterface.Manifest.AssemblyVersion.ToString();
-        Block(() =>
-        {
-            var start = ImGui.GetCursorPos();
-            DrawLogo(64f * S);
-            ImGui.SameLine(0, 16f * S);
-            ImGui.BeginGroup();
-            ImGui.SetCursorPosY(start.Y + 6f * S);
-            using (heroFont.Push())
-                ImGui.TextUnformatted("BetterChat");
-            ImGui.SameLine(0, 10f * S);
-            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 2f * S);
-            Chip($"Version {version}");
-            TextDimmed("Tes messages partent par le chat du jeu, sur le même canal, avec les mêmes commandes. Le plugin ne change que ce que tu vois, et n'envoie rien sans que tu appuies sur Entrée.");
-            ImGui.Dummy(new Vector2(0f, 2f * S));
-            // Les deux lignes des crédits se suivent de près.
-            using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(ImGui.GetStyle().ItemSpacing.X, 2f * S)))
-                ImGui.TextUnformatted("Créé par Powerl3ss.");
-            TextDimmed("Claude, l'IA d'Anthropic, a grandement participé à son développement.");
-            ImGui.EndGroup();
-        });
-
-        SectionTitle("Commandes");
-        Block(() =>
-        {
-            CommandRow("/bchat", "Affiche ou masque le chat (masqué, celui du jeu revient)");
-            CommandRow("/bchat config", "Ouvre ces réglages");
-            CommandRow("/bchat debug", "Affiche les compteurs de diagnostic dans le chat");
-        });
-
-        SectionTitle("Diagnostic");
-        Block(() =>
-        {
-            var game = plugin.Game;
-            TextDimmed($"Ouvertures du chat vues : {game.Activations}  |  messages en mémoire : {plugin.Messages.Lines.Count}");
-            TextDimmed("Si Entrée n'ouvre plus la saisie alors que ce compteur reste à zéro, le jeu a sans doute changé : clique dans la zone de saisie, et signale-le sur GitHub.");
-        });
-
-        if (FancyButton("##repo", "Ouvrir la page GitHub", FontAwesomeIcon.ExternalLinkAlt, ButtonSize("Ouvrir la page GitHub", FontAwesomeIcon.ExternalLinkAlt), primary: false))
-            Util.OpenLink(RepoUrl);
-    }
-
-    /// <summary>Une commande et ce qu'elle fait, sur une ligne simple : les commandes se suivent de près.</summary>
-    private void CommandRow(string command, string description)
-    {
-        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(16f * S, 4f * S)))
-        {
-            ImGui.TextColored(Accent, command);
-            ImGui.SameLine();
-            ImGui.TextColored(TextDim, description);
-        }
-    }
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.3.48</Version>
+    <Version>0.3.49</Version>
     <!-- Champs du manifeste affichés dans /xlplugins -->
     <Author>Powerl3ss</Author>
     <Name>BetterChat</Name>
@@ -15,7 +15,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="images\icon.png" LogicalName="BetterChat.icon.png" />
     <Content Include="images\icon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Visible>false</Visible>

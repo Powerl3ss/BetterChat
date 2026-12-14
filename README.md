@@ -63,7 +63,7 @@ Si tu utilises Chat 2, désactive-le : les deux plugins se disputeraient la touc
 
 Le chat du jeu revient dès que le plugin est désactivé, ou avec `/bchat`.
 
-Si Entrée n'ouvre plus la saisie, clique dans la zone de saisie : elle fonctionne toujours. Ouvre ensuite `/bchat config` → **À propos** → **Diagnostic** : si le compteur d'ouvertures reste à zéro, le jeu a sans doute changé sa façon d'ouvrir le chat.
+Si Entrée n'ouvre plus la saisie, clique dans la zone de saisie : elle fonctionne toujours. Tape ensuite `/bchat debug` : si le compteur d'ouvertures reste à zéro, le jeu a sans doute changé sa façon d'ouvrir le chat.
 
 ## Limites connues
 
