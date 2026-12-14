@@ -541,17 +541,6 @@ internal sealed class SettingsDial : IDisposable
         for (int j = last; j >= 0; j--) dl.PathLineTo(inner[j]);
         var rim = Vector4.Lerp(fill, tint, active ? .76f : .07f + heat * .18f);
         dl.PathStroke(Ink(rim), ImDrawFlags.Closed, MathF.Max(1f, 1.15f * s));
-        if (!active) return;
-
-        // Satin discret aux extrémités, zone centrale libre pour le pictogramme.
-        int lines = (int)(step * 29);
-        for (int j = 0; j < lines; j++)
-        {
-            float a = start + db + (step - db - da - .10f) * j / (lines - 1);
-            if (MathF.Abs(a + .05f - mid) < .165f) continue;
-            dl.AddLine(center + Unit(a) * (inside + 2*s), center + Unit(a + .10f) * (outside - 2*s),
-                       White(.085f), s);
-        }
     }
 
     private void DrawWheel(Vector2 c, float r, float angle, int selected, Vector4 tint, float s, int over, bool hub)
