@@ -19,7 +19,7 @@ public sealed partial class ConfigWindow
         (0.060f, 0.030f, 4.0f, 2.7f, 0.38f, 0.07f),
     };
 
-    private const int ParticlesPerBand = 26;
+    private const int ParticlesPerBand = 6;
 
     private void DrawAnimatedBackground(Vector2 origin, Vector2 size)
     {
@@ -45,7 +45,7 @@ public sealed partial class ConfigWindow
             var center = origin + new Vector2(
                 size.X * (0.5f + 0.36f * MathF.Sin(time * glow.SpeedX * MathF.Tau + glow.PhaseX + bandPhase)),
                 size.Y * (0.5f + 0.32f * MathF.Cos(time * glow.SpeedY * MathF.Tau + glow.PhaseY + bandPhase * 0.7f)));
-            SoftCircle(drawList, center, size.Y * glow.Radius, Accent, glow.Alpha);
+            SoftCircle(drawList, center, size.Y * glow.Radius, Accent, glow.Alpha * .25f);
         }
 
         for (var i = 0; i < ParticlesPerBand; i++)
@@ -63,7 +63,7 @@ public sealed partial class ConfigWindow
             var fade = MathF.Sin(progress * MathF.PI);
             var radius = (1.0f + seedSpeed * 1.6f) * S;
 
-            drawList.AddCircleFilled(new Vector2(x, y), radius, Col(Accent with { W = 0.10f + 0.30f * twinkle * fade }));
+            drawList.AddCircleFilled(new Vector2(x, y), radius, Col(Accent with { W = 0.03f + 0.07f * twinkle * fade }));
         }
     }
 

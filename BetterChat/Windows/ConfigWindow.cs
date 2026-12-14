@@ -61,16 +61,10 @@ public sealed partial class ConfigWindow : Window, IDisposable
         // Vraies polices de grande taille (au lieu d'agrandir le texte, ce qui le rend flou).
         var atlas = Plugin.PluginInterface.UiBuilder.FontAtlas;
         // La police par défaut est dessinée à des tailles fixes : toute autre taille est étirée et devient floue.
-        // 14 et 18 points (soit 18,67 et 24 pixels) sont des tailles exactes.
-        titleFont = atlas.NewDelegateFontHandle(e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(14f * 4f / 3f)));
         heroFont = atlas.NewDelegateFontHandle(e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(24f)));
-        // 36 points (48 pixels) : les grands chiffres de l'accueil.
-        statFont = atlas.NewDelegateFontHandle(e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(36f * 4f / 3f)));
     }
 
-    private readonly IFontHandle titleFont;
     private readonly IFontHandle heroFont;
-    private readonly IFontHandle statFont;
 
     // Tailles en pixels "non mis à l'échelle" (Dalamud applique l'échelle de l'interface).
     private const float HeaderHeight = 44f;
@@ -98,9 +92,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
     {
         FlushSave();
         dial.Dispose();
-        titleFont.Dispose();
         heroFont.Dispose();
-        statFont.Dispose();
         if (logoTask is { IsCompletedSuccessfully: true })
             logoTask.Result?.Dispose();
     }
@@ -120,7 +112,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
         Size = new Vector2(Powerl3ss.Settings.SettingsDial.Diameter(S));
         Flags = dial.Prepare(S);
         windowStyle = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
-                            .Push(ImGuiStyleVar.WindowRounding, 22f * S)
+                            .Push(ImGuiStyleVar.WindowRounding, 12f * S)
                             .Push(ImGuiStyleVar.WindowBorderSize, 1f);
         windowColors = ImRaii.PushColor(ImGuiCol.WindowBg, WindowBg with { W = Math.Clamp(Cfg.SettingsOpacity, 0f, 1f) })
                              .Push(ImGuiCol.Border, Line);
@@ -142,13 +134,13 @@ public sealed partial class ConfigWindow : Window, IDisposable
 
     public override void Draw()
     {
-        using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 10f * S)
-                                .Push(ImGuiStyleVar.GrabRounding, 10f * S)
-                                .Push(ImGuiStyleVar.PopupRounding, 10f * S)
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 7f * S)
+                                .Push(ImGuiStyleVar.GrabRounding, 7f * S)
+                                .Push(ImGuiStyleVar.PopupRounding, 8f * S)
                                 .Push(ImGuiStyleVar.ScrollbarRounding, 8f * S)
-                                .Push(ImGuiStyleVar.ScrollbarSize, 10f * S)
-                                .Push(ImGuiStyleVar.FramePadding, new Vector2(10f, 6f) * S)
-                                .Push(ImGuiStyleVar.ItemSpacing, new Vector2(10f, 8f) * S)
+                                .Push(ImGuiStyleVar.ScrollbarSize, 8f * S)
+                                .Push(ImGuiStyleVar.FramePadding, new Vector2(9f, 5f) * S)
+                                .Push(ImGuiStyleVar.ItemSpacing, new Vector2(8f, 8f) * S)
                                 .Push(ImGuiStyleVar.WindowPadding, new Vector2(10f, 10f) * S);
         using var colors = ImRaii.PushColor(ImGuiCol.Text, TextMain)
                                  .Push(ImGuiCol.TextDisabled, TextDim)
@@ -163,9 +155,9 @@ public sealed partial class ConfigWindow : Window, IDisposable
                                  .Push(ImGuiCol.HeaderHovered, AccentSoft)
                                  .Push(ImGuiCol.HeaderActive, AccentBorder)
                                  .Push(ImGuiCol.CheckMark, Accent)
-                                 .Push(ImGuiCol.SliderGrab, Accent)
-                                 .Push(ImGuiCol.SliderGrabActive, Vector4.Lerp(Accent, White, 0.2f))
-                                 .Push(ImGuiCol.PopupBg, new Vector4(0.110f, 0.106f, 0.129f, 0.99f))
+                                 .Push(ImGuiCol.SliderGrab, TextMain)
+                                 .Push(ImGuiCol.SliderGrabActive, White)
+                                 .Push(ImGuiCol.PopupBg, new Vector4(0.09f, 0.10f, 0.13f, 0.98f))
                                  .Push(ImGuiCol.ScrollbarBg, Vector4.Zero)
                                  .Push(ImGuiCol.ScrollbarGrab, new Vector4(1f, 1f, 1f, 0.12f))
                                  .Push(ImGuiCol.ScrollbarGrabHovered, new Vector4(1f, 1f, 1f, 0.20f))
@@ -215,9 +207,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
     private void DrawPage()
     {
         var pad = PanelGap;
-        // La barre de défilement passe dans la marge de droite.
-        pageWidth = ImGui.GetContentRegionAvail().X - pad - ImGui.GetStyle().ScrollbarSize;
-        cardInner = pageWidth;
+        pageWidth = ImGui.GetContentRegionAvail().X - 2f * pad;
 
         // Transition : la nouvelle page apparaît en fondu en remontant légèrement.
         var pageBefore = lastPage;
@@ -226,7 +216,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
             ImGui.SetScrollY(0);
         using var fade = ImRaii.PushStyle(ImGuiStyleVar.Alpha, Math.Max(0.02f, appear) * ImGui.GetStyle().Alpha);
 
-        ImGui.SetCursorPos(new Vector2(pad, (1f - appear) * 16f * S));
+        ImGui.SetCursorPos(new Vector2(pad, (6f + (1f - appear) * 12f) * S));
         ImGui.BeginGroup();
         switch (page)
         {
@@ -300,69 +290,59 @@ public sealed partial class ConfigWindow : Window, IDisposable
     {
         if (plugin.OtherChatPluginLoaded)
         {
-            SectionTitle("Un autre plugin de chat est actif", FontAwesomeIcon.ExclamationTriangle);
-            Card(() => TextDimmed("Chat 2 remplace aussi le chat du jeu : les deux se disputeraient la touche Entrée. BetterChat ne masque rien tant qu'il est chargé. Désactive-le dans /xlplugins pour utiliser BetterChat."));
+            SectionTitle("Un autre plugin de chat est actif");
+            Block(() => TextDimmed("Chat 2 remplace aussi le chat du jeu : les deux se disputeraient la touche Entrée. BetterChat ne masque rien tant qu'il est chargé. Désactive-le dans /xlplugins pour utiliser BetterChat."));
         }
+
+        var changed = false;
+        SectionTitle("L'essentiel");
+        Block(() =>
+        {
+            changed |= ToggleRow("Afficher BetterChat", "Raccourci : /bchat. Masqué, le chat du jeu revient.", Cfg.ChatVisible, v =>
+            {
+                if (v != Cfg.ChatVisible)
+                    plugin.ToggleChat();
+            });
+            changed |= ToggleRow("Masquer le chat du jeu", "Désactivé, les deux chats sont affichés côte à côte.", Cfg.HideNativeChat, v => Cfg.HideNativeChat = v);
+            changed |= ToggleRow("Fond animé des réglages", "Halos lumineux et particules derrière cette fenêtre.", Cfg.AnimatedSettingsBackground, v => Cfg.AnimatedSettingsBackground = v);
+
+            SliderLabel("Opacité du fond des réglages", "À zéro, seul le contenu reste visible.");
+            var opacity = Cfg.SettingsOpacity * 100f;
+            if (ImGui.SliderFloat("##settingsOpacity", ref opacity, 0f, 100f, "%.0f %%"))
+            {
+                Cfg.SettingsOpacity = Math.Clamp(MathF.Round(opacity) / 100f, 0f, 1f);
+                changed = true;
+            }
+
+            ImGui.Dummy(new Vector2(0f, 4f * S));
+            SettingRow("Présentation", "Moderne : le nom au-dessus des messages. Compacte : tout sur une ligne.", 0f, null);
+            var style = (int)Cfg.Style;
+            var chosen = Segmented("##homeStyle", new[]
+            {
+                "Moderne",
+                "Compacte",
+            }, style, pageWidth);
+            if (chosen != style)
+            {
+                Cfg.Style = (ChatStyle)chosen;
+                changed = true;
+            }
+        });
 
         var activity = Activity();
         DrawActivityPanel(activity);
-        DrawStatCards(activity);
+        DrawStats(activity);
 
-        var changed = false;
-        CardRow("##homeBottom", 2, (i, width) =>
+        SectionTitle("Pour bien démarrer");
+        Block(() =>
         {
-            if (i == 0)
-            {
-                SectionTitle("L'essentiel", FontAwesomeIcon.Star);
-                RowCard(width, () =>
-                {
-                    changed |= ToggleRow("Afficher BetterChat", "Raccourci : /bchat. Masqué, le chat du jeu revient.", Cfg.ChatVisible, v =>
-                    {
-                        if (v != Cfg.ChatVisible)
-                            plugin.ToggleChat();
-                    });
-                    changed |= ToggleRow("Masquer le chat du jeu", "Désactivé, les deux chats sont affichés côte à côte.", Cfg.HideNativeChat, v => Cfg.HideNativeChat = v);
-                    changed |= ToggleRow("Fond animé des réglages", "Halos lumineux et particules derrière cette fenêtre.", Cfg.AnimatedSettingsBackground, v => Cfg.AnimatedSettingsBackground = v);
-
-                    // Sous son titre, sur toute la largeur : le panneau est trop étroit pour les mettre côte à côte.
-                    SettingRow("Opacité du fond des réglages", "Derrière les panneaux. 0 % : le jeu se voit entièrement.", 0f, null);
-                    var opacity = Cfg.SettingsOpacity * 100f;
-                    ImGui.SetNextItemWidth(cardInner);
-                    if (ImGui.SliderFloat("##settingsOpacity", ref opacity, 0f, 100f, "%.0f %%"))
-                    {
-                        Cfg.SettingsOpacity = Math.Clamp(MathF.Round(opacity) / 100f, 0f, 1f);
-                        changed = true;
-                    }
-
-                    ImGui.Dummy(new Vector2(0f, 4f * S));
-                    SettingRow("Présentation", "Moderne : le nom au-dessus des messages. Compacte : tout sur une ligne.", 0f, null);
-                    var style = (int)Cfg.Style;
-                    var chosen = Segmented("##homeStyle", new[]
-                    {
-                        ("Moderne", FontAwesomeIcon.Comments),
-                        ("Compacte", FontAwesomeIcon.AlignLeft),
-                    }, style, cardInner);
-                    if (chosen != style)
-                    {
-                        Cfg.Style = (ChatStyle)chosen;
-                        changed = true;
-                    }
-                });
-            }
-            else
-            {
-                SectionTitle("Pour bien démarrer", FontAwesomeIcon.Lightbulb);
-                RowCard(width, () =>
-                {
-                    HintLine("Entrée ouvre la saisie. Les flèches haut et bas rappellent les derniers messages.");
-                    HintLine("Changer de canal : la pastille à gauche de la saisie, « /p bonjour », ou Tab dans une saisie vide.");
-                    HintLine("Autotraduction : le bouton à droite de la saisie, ou le début d'un mot puis Tab.");
-                    HintLine("Clic droit sur un message : répondre, copier, épingler.");
-                    HintLine("Les messages privés se rangent par personne, une pastille par conversation.");
-                    HintLine("La loupe cherche dans l'onglet affiché : de:Jean canal:CL date:hier.");
-                    HintLine("Clic droit sur un onglet : le détacher dans sa propre fenêtre, l'exporter.");
-                }, glow: true);
-            }
+            HintLine("Entrée ouvre la saisie. Les flèches haut et bas rappellent les derniers messages.");
+            HintLine("Changer de canal : la pastille à gauche de la saisie, « /p bonjour », ou Tab dans une saisie vide.");
+            HintLine("Autotraduction : le bouton à droite de la saisie, ou le début d'un mot puis Tab.");
+            HintLine("Clic droit sur un message : répondre, copier, épingler.");
+            HintLine("Les messages privés se rangent par personne, une pastille par conversation.");
+            HintLine("La loupe cherche dans l'onglet affiché : de:Jean canal:CL date:hier.");
+            HintLine("Clic droit sur un onglet : le détacher dans sa propre fenêtre, l'exporter.");
         });
 
         if (changed)
@@ -402,8 +382,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
     /// <summary>Les messages des joueurs sur sept jours, par tranche de deux heures : plus c'est clair, plus le chat a parlé.</summary>
     private void DrawActivityPanel(ChatActivity data)
     {
-        SectionTitle("Activité de la semaine", FontAwesomeIcon.ChartBar, "7 derniers jours");
-        Card(() =>
+        SectionTitle("Activité de la semaine", "7 derniers jours");
+        Block(() =>
         {
             // Légende.
             var levels = new[] { ("Calme", 1), ("Moyen", 2), ("Animé", 3), ("Très animé", 4) };
@@ -422,7 +402,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
             var drawList = ImGui.GetWindowDrawList();
             var labelW = TextWidth("Mer") + 14f * S;
             var gap = 5f * S;
-            var cellW = (cardInner - labelW - gap * (ChatActivity.Slots - 1)) / ChatActivity.Slots;
+            var cellW = (pageWidth - labelW - gap * (ChatActivity.Slots - 1)) / ChatActivity.Slots;
             var cellH = MathF.Round(MathF.Min(cellW * 0.7f, 26f * S));
             var origin = ImGui.GetCursorScreenPos();
             var lineH = ImGui.GetTextLineHeight();
@@ -450,7 +430,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
                 drawList.AddText(new Vector2(MathF.Round(x), hoursY), Col(TextFaint), text);
             }
 
-            ImGui.Dummy(new Vector2(cardInner, hoursY + lineH - origin.Y));
+            ImGui.Dummy(new Vector2(pageWidth, hoursY + lineH - origin.Y));
         });
     }
 
@@ -464,8 +444,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
         _ => Vector4.Lerp(Accent, White, 0.25f) with { W = 1f },
     };
 
-    /// <summary>Quatre chiffres du jour, deux par rangée.</summary>
-    private void DrawStatCards(ChatActivity data)
+    /// <summary>Compteurs et raccourcis du chat.</summary>
+    private void DrawStats(ChatActivity data)
     {
         var unread = plugin.Feeds.Sum(f => f.Unread);
         var unreadTabs = plugin.Feeds.Count(f => f.Unread > 0);
@@ -473,81 +453,63 @@ public sealed partial class ConfigWindow : Window, IDisposable
         var unreadTells = conversations.Sum(c => c.Unread);
 
         string? change = null;
-        var changeColor = Accent;
         if (data.ChangeFromYesterday is { } percent)
         {
             change = $"{(percent >= 0 ? "+" : "-")}{MathF.Abs(percent):0} %";
-            changeColor = percent >= 0 ? Accent : Danger;
         }
 
-        CardRow("##stats1", 2, (i, width) =>
+        SectionTitle("Aujourd’hui");
+        Block(() =>
         {
-            if (i == 0)
-                StatCard(width, "##statMessages", FontAwesomeIcon.CommentDots, "Messages du jour", data.Today.ToString(),
-                         change, changeColor, change != null ? "par rapport à hier" : "aucun message hier",
-                         FontAwesomeIcon.ArrowRight, () => page = Page.History, glow: false);
-            else
-                StatCard(width, "##statMentions", FontAwesomeIcon.At, "Mentions", data.MentionsToday.ToString(),
-                         null, Accent, data.MentionsToday == 0 ? "personne ne t'a cité aujourd'hui" : "aujourd'hui",
-                         FontAwesomeIcon.ArrowRight, () => page = Page.Alerts, glow: false);
+            Stat("##statMessages", "Messages", data.Today.ToString(),
+                 change == null ? "Aucun message hier" : $"{change} par rapport à hier",
+                 FontAwesomeIcon.ArrowRight, "Ouvrir l’historique", () => page = Page.History);
+            Stat("##statMentions", "Mentions", data.MentionsToday.ToString(),
+                 data.MentionsToday == 0 ? "Aucune mention" : "Aujourd’hui",
+                 FontAwesomeIcon.ArrowRight, "Ouvrir les alertes", () => page = Page.Alerts);
+            Stat("##statUnread", "Non lus", unread.ToString(),
+                 unreadTabs > 0 ? $"{unreadTabs} onglet(s)" : "Tout est lu",
+                 FontAwesomeIcon.CheckDouble, "Marquer tous les onglets comme lus", () =>
+                 {
+                     foreach (var feed in plugin.Feeds)
+                         feed.MarkRead();
+                 });
+            Stat("##statTells", "Conversations", conversations.Count.ToString(),
+                 unreadTells > 0 ? $"{unreadTells} message(s) privé(s) non lu(s)" : "Messages privés à jour",
+                 FontAwesomeIcon.CheckDouble, "Marquer les conversations comme lues", () =>
+                 {
+                     foreach (var conversation in conversations)
+                         plugin.Conversations.MarkRead(conversation.Key);
+                 });
         });
 
-        CardRow("##stats2", 2, (i, width) =>
+        void Stat(string id, string label, string count, string caption, FontAwesomeIcon icon, string hint, Action action)
         {
-            if (i == 0)
-                StatCard(width, "##statUnread", FontAwesomeIcon.Bell, "Non lus", unread.ToString(),
-                         unreadTabs > 0 ? $"{unreadTabs} onglet(s)" : null, Accent, unreadTabs > 0 ? "à rattraper" : "tout est lu",
-                         FontAwesomeIcon.CheckDouble, () =>
-                         {
-                             foreach (var feed in plugin.Feeds)
-                                 feed.MarkRead();
-                         }, glow: false);
-            else
-                StatCard(width, "##statTells", FontAwesomeIcon.Envelope, "Conversations", conversations.Count.ToString(),
-                         unreadTells > 0 ? $"{unreadTells} non lu(s)" : null, Accent, unreadTells > 0 ? "en messages privés" : "messages privés à jour",
-                         FontAwesomeIcon.CheckDouble, () =>
-                         {
-                             foreach (var conversation in conversations)
-                                 plugin.Conversations.MarkRead(conversation.Key);
-                         }, glow: true);
-        });
-    }
-
-    /// <summary>
-    /// Un grand chiffre : pastille d'icône et titre, un bouton rond à droite, le chiffre, puis une ligne
-    /// dont le début est coloré (une évolution, un compte).
-    /// </summary>
-    private void StatCard(float width, string id, FontAwesomeIcon icon, string label, string value, string? highlight,
-                          Vector4 highlightColor, string caption, FontAwesomeIcon actionIcon, Action action, bool glow)
-    {
-        RowCard(width, () =>
-        {
-            var start = ImGui.GetCursorPos();
-            var badge = BadgeSize;
-            IconBadge(icon, badge);
-            ImGui.SetCursorPos(new Vector2(start.X + badge + 10f * S, start.Y + MathF.Round((badge - ImGui.GetTextLineHeight()) / 2f)));
-            ImGui.TextUnformatted(label);
-
-            ImGui.SetCursorPos(new Vector2(start.X + cardInner - badge, start.Y));
-            if (CircleButton(id, actionIcon, badge))
-                action();
-
-            ImGui.SetCursorPos(new Vector2(start.X, start.Y + badge + 14f * S));
-            using (statFont.Push())
-                ImGui.TextUnformatted(value);
-
-            ImGui.Dummy(new Vector2(0f, 2f * S));
-            if (highlight != null)
+            Row(() =>
             {
-                ImGui.TextColored(highlightColor, highlight);
-                ImGui.SameLine(0, 6f * S);
-            }
-
-            ImGui.TextColored(TextDim, caption);
-        }, glow);
+                ImGui.TextUnformatted($"{label} · {count}");
+                ImGui.SameLine();
+                TextDimmed(caption);
+            }, FrameH, () =>
+            {
+                if (IconButton(id, icon)) action();
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(hint);
+            });
+        }
     }
 
     // =================================================================== Onglets
+
+    private bool FilterToggle(string id, string label, ref bool value)
+    {
+        bool changed = Switch(id, ref value);
+        ImGui.SameLine(0, 10f * S);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(value ? TextMain : TextDim, label);
+        if (!ImGui.IsItemClicked()) return changed;
+        value = !value;
+        return true;
+    }
 
     private readonly HashSet<ChatSection> openSections = new();
 
@@ -556,8 +518,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
         editedTab = Math.Clamp(editedTab, 0, Cfg.Tabs.Count - 1);
         var structureChanged = false;
 
-        SectionTitle("Liste des onglets", FontAwesomeIcon.Columns, "Clic : modifier");
-        Card(() =>
+        SectionTitle("Liste des onglets", "Clic : modifier");
+        Block(() =>
         {
             for (var i = 0; i < Cfg.Tabs.Count; i++)
                 structureChanged |= DrawTabRow(i);
@@ -606,7 +568,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
         Row(() =>
         {
             var selected = index == editedTab;
-            if (ImGui.Selectable($"{tab.Name}##row{index}", selected, ImGuiSelectableFlags.None, new Vector2(cardInner - buttons - 16f * S, FrameH)))
+            if (ImGui.Selectable($"{tab.Name}##row{index}", selected, ImGuiSelectableFlags.None, new Vector2(pageWidth - buttons - 16f * S, FrameH)))
                 editedTab = index;
         }, buttons, () =>
         {
@@ -657,8 +619,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
         var changed = false;
         var filtersChanged = false;
 
-        SectionTitle("Réglages de l'onglet", FontAwesomeIcon.SlidersH, tab.Name);
-        Card(() =>
+        SectionTitle("Réglages de l'onglet", tab.Name);
+        Block(() =>
         {
             SettingRow("Nom", null, 260f * S, () =>
             {
@@ -700,8 +662,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
             });
         });
 
-        SectionTitle("Messages affichés", FontAwesomeIcon.Filter, $"{tab.Kinds.Count} type(s)");
-        Card(() =>
+        SectionTitle("Messages affichés", $"{tab.Kinds.Count} type(s)");
+        Block(() =>
         {
         var first = true;
         foreach (var section in Enum.GetValues<ChatSection>())
@@ -726,20 +688,10 @@ public sealed partial class ConfigWindow : Window, IDisposable
                     filtersChanged = true;
                 }
 
-                // Deux colonnes : il y a beaucoup de types de messages.
-                var column = cardInner / 2f;
-                var start = ImGui.GetCursorPosX();
-                for (var i = 0; i < kinds.Count; i++)
+                foreach (var kind in kinds)
                 {
-                    if (i % 2 == 1)
-                    {
-                        ImGui.SameLine();
-                        ImGui.SetCursorPosX(start + column);
-                    }
-
-                    var kind = kinds[i];
                     var on = tab.Kinds.Contains(kind.Kind);
-                    if (ImGui.Checkbox($"{kind.Label}##{kind.Kind}", ref on))
+                    if (FilterToggle($"##kind{kind.Kind}", kind.Label, ref on))
                     {
                         if (on)
                             tab.Kinds.Add(kind.Kind);
@@ -757,16 +709,16 @@ public sealed partial class ConfigWindow : Window, IDisposable
                     {
                         var chosen = Segmented("##battle", new[]
                         {
-                            ("Tous", FontAwesomeIcon.Globe),
-                            ("Mon groupe", FontAwesomeIcon.Users),
-                            ("Moi", FontAwesomeIcon.User),
+                            "Tous",
+                            "Mon groupe",
+                            "Moi",
                         }, battle, 330f * S);
                         if (chosen != battle)
                         {
                             tab.Battle = (BattleFilter)chosen;
                             filtersChanged = true;
                         }
-                    }, FrameH + 20f * S);
+                    }, FrameH + 6f * S);
                 }
             });
 
@@ -793,14 +745,14 @@ public sealed partial class ConfigWindow : Window, IDisposable
     /// <summary>Changer d'onglet ou masquer des canaux selon l'endroit : donjon, raid, ville.</summary>
     private void DrawContextPage()
     {
-        SectionTitle("Comment ça marche", FontAwesomeIcon.Lightbulb);
-        Card(() => TextDimmed("En entrant dans un donjon, un raid ou une ville, le chat peut changer d'onglet et masquer des canaux. En sortant, l'onglet d'avant revient et les canaux réapparaissent."));
+        SectionTitle("Comment ça marche");
+        Block(() => TextDimmed("En entrant dans un donjon, un raid ou une ville, le chat peut changer d'onglet et masquer des canaux. En sortant, l'onglet d'avant revient et les canaux réapparaissent."));
 
         foreach (var context in ChatContexts.Configurable)
         {
             var rule = Cfg.RuleFor(context)!;
-            SectionTitle(ChatContexts.Label(context), ContextIcon(context), rule.TabId.Length == 0 && rule.Hidden.Count == 0 ? "Rien ne change" : "Actif");
-            Card(() =>
+            SectionTitle(ChatContexts.Label(context), rule.TabId.Length == 0 && rule.Hidden.Count == 0 ? "Rien ne change" : "Actif");
+            Block(() =>
             {
                 SettingRow("Onglet à afficher", null, 220f * S, () =>
                 {
@@ -827,20 +779,10 @@ public sealed partial class ConfigWindow : Window, IDisposable
                 });
 
                 ImGui.TextUnformatted("Masquer");
-                var column = cardInner / 2f;
-                var start = ImGui.GetCursorPosX();
-                var sections = Enum.GetValues<ChatSection>();
-                for (var i = 0; i < sections.Length; i++)
+                foreach (var section in Enum.GetValues<ChatSection>())
                 {
-                    if (i % 2 == 1)
-                    {
-                        ImGui.SameLine();
-                        ImGui.SetCursorPosX(start + column);
-                    }
-
-                    var section = sections[i];
                     var hidden = rule.Hidden.Contains(section);
-                    if (ImGui.Checkbox($"{ChatKinds.SectionLabel(section)}##{context}{section}", ref hidden))
+                    if (FilterToggle($"##hide{context}{section}", ChatKinds.SectionLabel(section), ref hidden))
                     {
                         if (hidden)
                             rule.Hidden.Add(section);
@@ -866,14 +808,6 @@ public sealed partial class ConfigWindow : Window, IDisposable
         });
     }
 
-    private static FontAwesomeIcon ContextIcon(ChatContext context) => context switch
-    {
-        ChatContext.Dungeon => FontAwesomeIcon.Dungeon,
-        ChatContext.Raid => FontAwesomeIcon.Dragon,
-        ChatContext.Town => FontAwesomeIcon.City,
-        _ => FontAwesomeIcon.MapMarkerAlt,
-    };
-
     // =================================================================== Affichage
 
     private void DrawDisplayPage()
@@ -882,16 +816,16 @@ public sealed partial class ConfigWindow : Window, IDisposable
 
         displaySection = Segmented("##display", new[]
         {
-            ("Chat", FontAwesomeIcon.Comments),
-            ("Couleurs", FontAwesomeIcon.Palette),
+            "Chat",
+            "Couleurs",
         }, displaySection);
 
         var changed = false;
         switch (displaySection)
         {
             case 0:
-                SectionTitle("Messages", FontAwesomeIcon.Comments);
-                Card(() =>
+                SectionTitle("Messages");
+                Block(() =>
                 {
                     changed |= ToggleRow("Afficher l'heure", null, Cfg.ShowTimestamps, v => Cfg.ShowTimestamps = v);
                     changed |= ToggleRow("Afficher le canal", "Une petite étiquette (Groupe, Compagnie libre, LS1...) à côté du nom.", Cfg.ShowChannelTags, v => Cfg.ShowChannelTags = v);
@@ -905,38 +839,38 @@ public sealed partial class ConfigWindow : Window, IDisposable
                     {
                         var chosen = Segmented("##nameIcon", new[]
                         {
-                            ("Aucune", FontAwesomeIcon.Ban),
-                            ("Job", FontAwesomeIcon.IdBadge),
-                            ("Rôle", FontAwesomeIcon.ShieldAlt),
-                            ("Statut", FontAwesomeIcon.Circle),
+                            "Aucune",
+                            "Job",
+                            "Rôle",
+                            "Statut",
                         }, nameIcon, 400f * S);
                         if (chosen != nameIcon)
                         {
                             Cfg.NameIcon = (NameIconKind)chosen;
                             changed = true;
                         }
-                    }, FrameH + 20f * S);
+                    }, FrameH + 6f * S);
                     using (ImRaii.Disabled(Cfg.NameIcon == NameIconKind.None))
                         changed |= SliderRow("Taille de l'icône", "Par rapport à la hauteur du texte.", Cfg.JobIconHeight, 60f, 150f, "%.0f %%", v => Cfg.JobIconHeight = MathF.Round(v));
                     changed |= ToggleRow("Séparateurs", "Une ligne quand la date change.", Cfg.ShowSeparators, v => Cfg.ShowSeparators = v);
                 });
 
-                SectionTitle("Saisie", FontAwesomeIcon.Keyboard);
-                Card(() =>
+                SectionTitle("Saisie");
+                Block(() =>
                 {
                     changed |= ToggleRow("Garder le focus après l'envoi", "Pour enchaîner les messages. Désactivé : le jeu reprend le clavier, comme d'habitude.", Cfg.KeepFocusAfterSend, v => Cfg.KeepFocusAfterSend = v);
                     changed |= ToggleRow("Proposer les commandes", "En tapant « / » : commandes du jeu et des plugins, complétées avec Tab.", Cfg.CommandSuggestions, v => Cfg.CommandSuggestions = v);
                     changed |= ToggleRow("Aperçu avant l'envoi", "Montre ce que donneront <t>, <flag> et les autres raccourcis du jeu.", Cfg.ShowMacroPreview, v => Cfg.ShowMacroPreview = v);
                 });
 
-                SectionTitle("Fenêtre", FontAwesomeIcon.WindowMaximize);
-                Card(() =>
+                SectionTitle("Fenêtre");
+                Block(() =>
                 {
                     changed |= SliderRow("Opacité du fond", "0 = fond complètement retiré.", Cfg.WindowOpacity, 0f, 1f, "%.2f", v => Cfg.WindowOpacity = v);
                 });
 
-                SectionTitle("Objets", FontAwesomeIcon.Coins);
-                Card(() =>
+                SectionTitle("Objets");
+                Block(() =>
                 {
                     changed |= ToggleRow("Prix du marché au survol",
                                          "Le prix le plus bas sur ton monde et ton centre de données, demandé au site Universalis. Désactivé, le plugin ne contacte aucun site.",
@@ -945,15 +879,15 @@ public sealed partial class ConfigWindow : Window, IDisposable
                 break;
 
             default:
-                SectionTitle("Interface", FontAwesomeIcon.Desktop);
-                Card(() =>
+                SectionTitle("Interface");
+                Block(() =>
                 {
                     changed |= ColorRow("Couleur d'accent", "Onglet actif, mentions, réglages.", Cfg.AccentColor, v => Cfg.AccentColor = v);
                     changed |= ColorRow("Texte secondaire", "L'heure des messages, les séparateurs de date, les compteurs (« x3 », messages épinglés) et la catégorie des autotraductions.", Cfg.SecondaryColor, v => Cfg.SecondaryColor = v);
                 });
 
-                SectionTitle("Canaux", FontAwesomeIcon.Comments);
-                Card(() =>
+                SectionTitle("Canaux");
+                Block(() =>
                 {
                     changed |= ToggleRow("Reprendre les couleurs du jeu", "Celles de Configuration des personnages > Chat.", Cfg.UseGameColors, v => Cfg.UseGameColors = v);
                     TextDimmed("Une couleur choisie ici passe avant celle du jeu.");
@@ -1015,8 +949,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
         var changed = false;
         var mentionsChanged = false;
 
-        SectionTitle("Mentions", FontAwesomeIcon.At);
-        Card(() =>
+        SectionTitle("Mentions");
+        Block(() =>
         {
             if (ToggleRow("Me signaler quand on me cite", "Le message est surligné quand il contient ton nom ou ton prénom.", Cfg.MentionOwnName, v => Cfg.MentionOwnName = v))
                 mentionsChanged = true;
@@ -1027,8 +961,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
                 mentionsChanged = true;
         });
 
-        SectionTitle("Sons", FontAwesomeIcon.VolumeUp);
-        Card(() =>
+        SectionTitle("Sons");
+        Block(() =>
         {
             changed |= ToggleRow("Son à la réception d'un message privé", null, Cfg.SoundOnTell, v => Cfg.SoundOnTell = v);
             changed |= ToggleRow("Son quand on me cite", null, Cfg.SoundOnMention, v => Cfg.SoundOnMention = v);
@@ -1115,8 +1049,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
     {
         var changed = false;
 
-        SectionTitle("Couleur par joueur", FontAwesomeIcon.Palette);
-        Card(() =>
+        SectionTitle("Couleur par joueur");
+        Block(() =>
         {
             TextDimmed("Pour repérer tes amis ou ton groupe statique. Clique aussi sur un nom dans le chat pour lui choisir une couleur.");
 
@@ -1150,8 +1084,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
             }
         });
 
-        SectionTitle("Joueurs masqués", FontAwesomeIcon.UserSlash);
-        Card(() =>
+        SectionTitle("Joueurs masqués");
+        Block(() =>
         {
             if (Cfg.MutedPlayers.Count == 0)
             {
@@ -1183,8 +1117,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
     {
         var changed = false;
 
-        SectionTitle("Anti-spam", FontAwesomeIcon.ShieldAlt);
-        Card(() =>
+        SectionTitle("Anti-spam");
+        Block(() =>
         {
             if (ToggleRow("Regrouper les messages répétés", "Le même message du même joueur devient une seule ligne, avec « x3 ».", Cfg.CollapseRepeats, v => Cfg.CollapseRepeats = v))
             {
@@ -1201,8 +1135,8 @@ public sealed partial class ConfigWindow : Window, IDisposable
             }
         });
 
-        SectionTitle("Historique", FontAwesomeIcon.History);
-        Card(() =>
+        SectionTitle("Historique");
+        Block(() =>
         {
             changed |= ToggleRow("Garder les messages entre deux sessions", "Sur ton PC uniquement, un fichier par personnage. Le combat n'est jamais enregistré.", Cfg.KeepHistory, v => Cfg.KeepHistory = v);
             using (ImRaii.Disabled(!Cfg.KeepHistory))
@@ -1238,7 +1172,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
     private void DrawAboutPage()
     {
         var version = Plugin.PluginInterface.Manifest.AssemblyVersion.ToString();
-        Card(() =>
+        Block(() =>
         {
             var start = ImGui.GetCursorPos();
             DrawLogo(64f * S);
@@ -1259,16 +1193,16 @@ public sealed partial class ConfigWindow : Window, IDisposable
             ImGui.EndGroup();
         });
 
-        SectionTitle("Commandes", FontAwesomeIcon.Terminal);
-        Card(() =>
+        SectionTitle("Commandes");
+        Block(() =>
         {
             CommandRow("/bchat", "Affiche ou masque le chat (masqué, celui du jeu revient)");
             CommandRow("/bchat config", "Ouvre ces réglages");
             CommandRow("/bchat debug", "Affiche les compteurs de diagnostic dans le chat");
         });
 
-        SectionTitle("Diagnostic", FontAwesomeIcon.Stethoscope);
-        Card(() =>
+        SectionTitle("Diagnostic");
+        Block(() =>
         {
             var game = plugin.Game;
             TextDimmed($"Ouvertures du chat vues : {game.Activations}  |  messages en mémoire : {plugin.Messages.Lines.Count}");

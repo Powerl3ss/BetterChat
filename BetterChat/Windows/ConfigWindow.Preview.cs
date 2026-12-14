@@ -19,8 +19,8 @@ public sealed partial class ConfigWindow
         previewList ??= new MessageList(plugin) { Interactive = false };
         previewFeed ??= PreviewFeed();
 
-        SectionTitle("Aperçu", FontAwesomeIcon.Eye, "En direct");
-        Card(() =>
+        SectionTitle("Aperçu", "En direct");
+        Block(() =>
         {
             var font = plugin.ChatFont();
             using var pushed = font?.Push();
@@ -31,15 +31,11 @@ public sealed partial class ConfigWindow
             var inset = 14f * S;
             var listH = previewList.LastContentHeight > 0f ? previewList.LastContentHeight : ImGui.GetTextLineHeight() * 7f;
             var min = ImGui.GetCursorScreenPos();
-            var max = min + new Vector2(cardInner, MathF.Round(listH + inset * 2f));
+            var max = min + new Vector2(pageWidth, MathF.Round(listH + inset * 2f));
             var drawList = ImGui.GetWindowDrawList();
 
-            // Un décor coloré derrière, comme le jeu : l'opacité du fond et le contour se jugent dessus.
-            // Un fond bleu crépuscule arrondi, réchauffé par un halo orangé et un halo vert.
-            drawList.AddRectFilled(min, max, Col(new Vector4(0.24f, 0.33f, 0.47f, 1f)), 14f * S);
-            var size = max - min;
-            RoundedGlow(drawList, min, max, 14f * S, min + new Vector2(size.X * 0.82f, size.Y * 0.92f), size.X * 0.45f, new Vector4(0.85f, 0.55f, 0.30f, 1f), 0.55f);
-            RoundedGlow(drawList, min, max, 14f * S, min + new Vector2(size.X * 0.15f, size.Y * 0.90f), size.X * 0.35f, new Vector4(0.35f, 0.55f, 0.40f, 1f), 0.45f);
+            // Garder un contraste visible pour prévisualiser la transparence du chat.
+            drawList.AddRectFilled(min, max, Col(new Vector4(0.24f, 0.30f, 0.40f, 1f)), 8f * S);
 
             var chatMin = min + new Vector2(inset, inset);
             var chatMax = max - new Vector2(inset, inset);
@@ -50,8 +46,8 @@ public sealed partial class ConfigWindow
             previewList.Draw(previewFeed, chatMax - chatMin);
 
             ImGui.SetCursorScreenPos(new Vector2(min.X, max.Y));
-            ImGui.Dummy(new Vector2(cardInner, 0f));
-        }, glow: true);
+            ImGui.Dummy(new Vector2(pageWidth, 0f));
+        });
     }
 
     private static ChatFeed PreviewFeed()
