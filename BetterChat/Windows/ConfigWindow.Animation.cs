@@ -8,7 +8,6 @@ namespace BetterChat.Windows;
 public sealed partial class ConfigWindow
 {
     private const float PageTransitionSeconds = 0.25f;
-    private const float FoldSeconds = 0.22f;
 
     // Valeurs animées, indexées par identifiant ImGui.
     private readonly Dictionary<uint, float> animated = new();
@@ -17,11 +16,6 @@ public sealed partial class ConfigWindow
     private Page lastPage = Page.Home;
     private double pageChangedAt = -10;
 
-    // Repli / dépli de la fenêtre
-    private bool folding;
-    private float foldFrom;
-    private float foldTo;
-    private double foldStartedAt;
 
     /// <summary>
     /// Rapproche en douceur une valeur de sa cible (amortissement exponentiel, indépendant des FPS).
@@ -60,45 +54,4 @@ public sealed partial class ConfigWindow
 
         return EaseOutCubic((float)(ImGui.GetTime() - pageChangedAt) / PageTransitionSeconds);
     }
-
-    private void StartFold(float from, float to)
-    {
-        folding = true;
-        foldFrom = from;
-        foldTo = to;
-        foldStartedAt = ImGui.GetTime();
-        SizeConstraints = FoldingConstraints;
-    }
-
-    /// <summary>
-    /// À appeler dans PreDraw. Dalamud applique la taille de la fenêtre juste après PreDraw
-    /// (à partir de Size et SizeCondition) : on passe donc la hauteur animée par ces propriétés,
-    /// sinon elle serait écrasée à chaque image.
-    /// </summary>
-    private void ApplyFoldAnimation()
-    {
-        if (resetSizeConditionPending)
-        {
-            // L'animation est finie : la taille redevient libre (redimensionnable à la souris).
-            SizeCondition = ImGuiCond.FirstUseEver;
-            resetSizeConditionPending = false;
-        }
-
-        if (!folding)
-            return;
-
-        var t = (float)(ImGui.GetTime() - foldStartedAt) / FoldSeconds;
-        var height = foldFrom + (foldTo - foldFrom) * EaseOutCubic(t);
-        Size = new System.Numerics.Vector2(lastSize.X, height) / S;
-        SizeCondition = ImGuiCond.Always;
-
-        if (t >= 1f)
-        {
-            folding = false;
-            resetSizeConditionPending = true;
-            SizeConstraints = collapsed ? CollapsedConstraints : ExpandedConstraints;
-        }
-    }
-
-    private bool resetSizeConditionPending;
 }

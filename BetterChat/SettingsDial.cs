@@ -12,12 +12,45 @@ internal sealed class SettingsDial
     private readonly (FontAwesomeIcon Icon, string Label)[] entries;
     private readonly float[] hover;
     private float rotation;
-    private float cursor;
-    private int previous = -1;
+    private int current = -1;
     private double changed;
     private float wheel;
     private float hubHeat;
-    private double opened;
+    private bool dragging;
+    private Vector2? position;
+    private Vector2 grip;
+    private bool opened;
+    private int target;
+    private double appeared;
+    private float width;
+    private float height;
+
+    // Un espace libre au sommet, entre la dernière icône et la première.
+    private float Step => (Tau - .91f) / entries.Length;
+    private float RestAngle => -MathF.PI / 2f + (.91f + Step) * .5f;
+
+    internal static float Diameter(float s)
+    {
+        var area = ImGui.GetMainViewport().WorkSize / s;
+        return Math.Clamp(Math.Min(area.X - 698f, area.Y - 24f), 196f, 326f);
+    }
+    internal const ImGuiWindowFlags Flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground |
+        ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoSavedSettings;
+
+    internal void Reset()
+    {
+        opened = dragging = false;
+        current = -1;
+        wheel = hubHeat = 0;
+        Array.Clear(hover);
+    }
+
+    internal void Open(int index)
+    {
+        target = index;
+        opened = true;
+        current = -1;
+    }
     private const float Tau = MathF.PI * 2f;
 
     internal SettingsDial(params (FontAwesomeIcon Icon, string Label)[] entries)
@@ -39,158 +72,208 @@ internal sealed class SettingsDial
         ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), size, center - extent / 2f, Ink(color), text);
     }
 
-    internal float Reveal => 1f - MathF.Pow(Math.Clamp(1f - (float)(ImGui.GetTime() - changed) / .23f, 0f, 1f), 3f);
-
-    // Les coordonnées d'entrée sont les limites en pixels écran du panneau de navigation.
-    internal int Draw(Vector2 min, Vector2 max, int selected, float s, Vector4 accent, bool strip = false)
+    private static float Ease(double since)
     {
-        var dl = ImGui.GetWindowDrawList();
-        var w = max.X - min.X;
-        var h = max.Y - min.Y;
-        var count = entries.Length;
-        var step = Tau / count;
-        var side = !strip && w >= 310f * s;
-        var row = MathF.Min((side ? 48f : 39f) * s, h / count);
-        var stacked = !strip && !side && h >= (count * 34f + 158f) * s;
-        if (stacked) row = MathF.Min(row, (h - 158f * s) / count);
-        var radius = side ? MathF.Min((w - 150f * s) / 2f, 104f * s) : 73f * s;
-        var center = min + (side ? new Vector2(radius, h * .5f) :
-            new Vector2(w * .5f, (h - count * row) * .5f));
-        var listY = stacked ? max.Y - row * count : min.Y + (h - row * count) * .5f;
-        var tint = Vector4.Lerp(new Vector4(.79f, .84f, .93f, 1), accent, .35f);
-        var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, .1f);
-        if (ImGui.IsWindowAppearing() || previous < 0) opened = ImGui.GetTime();
-        var blend = 1f - MathF.Exp(-19f * dt);
-        if (previous < 0)
-        {
-            rotation = -selected * step;
-            cursor = selected;
-            changed = ImGui.GetTime();
-        }
-        var over = -1;
-        var overHub = false;
-        var requested = selected;
-        if (side || stacked)
-        {
-            ImGui.SetCursorScreenPos(center - new Vector2(radius));
-            bool click = ImGui.InvisibleButton("##dial", new Vector2(2 * radius));
-            if (ImGui.IsItemHovered())
-            {
-                var mouse = ImGui.GetMousePos() - center;
-                float r = mouse.Length() / radius;
-                if (r <= .47f)
-                {
-                    overHub = true;
-                    ImGui.SetTooltip("Rubrique suivante");
-                    if (click) requested = (selected + 1) % count;
-                }
-                else if (r <= 1f && r >= .56f)
-                {
-                    var angle = MathF.Atan2(mouse.Y, mouse.X) - rotation;
-                    over = ((int)MathF.Round(angle / step) % count + count) % count;
-                    ImGui.SetTooltip(entries[over].Label);
-                    if (click) requested = over;
-                }
-                if (overHub || over >= 0) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                wheel += ImGui.GetIO().MouseWheel;
-                if (MathF.Abs(wheel) >= 1f)
-                {
-                    requested = (selected + count - Math.Sign(wheel)) % count;
-                    wheel = 0;
-                }
-            }
-            else wheel = 0;
-        }
-
-        // Les zones cliquables restent stables pendant le déplacement des cartes.
-        Span<Vector2> starts = stackalloc Vector2[count];
-        Span<Vector2> ends = stackalloc Vector2[count];
-        for (int i = 0; i < count; ++i)
-        {
-            float offset = (i - (count - 1) * .5f) / (count * .5f);
-            float left = side ? 2 * radius + (24f - 19f * offset * offset) * s : 0f;
-            starts[i] = strip ? min + new Vector2(i * w / count, 0) :
-                new Vector2(min.X + left, listY + row * i + 2f * s);
-            ends[i] = strip ? min + new Vector2((i + 1) * w / count - 3 * s, h) :
-                new Vector2(max.X - 4f * s, listY + row * (i + 1) - 2f * s);
-            ImGui.SetCursorScreenPos(starts[i]);
-            ImGui.PushID(i);
-            if (ImGui.InvisibleButton("##section", ends[i] - starts[i]))
-                requested = i;
-            if (ImGui.IsItemHovered() || ImGui.IsItemFocused())
-            {
-                over = i;
-                if (ImGui.IsItemHovered()) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            }
-            ImGui.PopID();
-        }
-        if (requested != previous)
-        {
-            previous = requested;
-            changed = ImGui.GetTime();
-        }
-        // Utiliser le chemin angulaire le plus court, y compris au passage de la dernière page à la première.
-        rotation = MathF.IEEERemainder(rotation + MathF.IEEERemainder(-step * requested - rotation, Tau) * blend, Tau);
-        cursor += (requested - cursor) * blend;
-        for (int i = 0; i < count; ++i) hover[i] += ((over == i ? 1f : 0f) - hover[i]) * blend;
-
-        hubHeat += ((overHub ? 1f : 0f) - hubHeat) * blend;
-        if (side || stacked)
-        {
-            DrawWheel(center, radius, rotation, requested, tint, s);
-            if (side)
-            {
-                var a = center + new Vector2(radius, 0);
-                var b = new Vector2(starts[requested].X, listY + row * (cursor + .5f));
-                var mid = (a.X + b.X) * .5f;
-                dl.AddBezierCubic(a, new Vector2(mid, a.Y), new Vector2(mid, b.Y), b, Ink(tint with { W = .65f }), 1.3f * s, 24);
-                dl.AddCircleFilled(a, 2.5f * s, Ink(tint), 12);
-            }
-        }
-
-        for (int i = 0; i < count; i++)
-        {
-            var focus = MathF.Max(0, 1 - MathF.Abs(cursor - i));
-            var hot = hover[i];
-            var delay = .014f * i;
-            var enter = Math.Clamp(((float)(ImGui.GetTime() - opened) - delay) / .20f, 0f, 1f);
-            var shift = (1 - enter) * (1 - enter) * 9f;
-            var a = starts[i] + new Vector2(strip ? 0 : ((1 - focus) * (4 - 4 * hot) + shift) * s, 0);
-            var b = ends[i] + new Vector2(strip ? 0 : shift * s, 0);
-            float rounding = 9f * s;
-            dl.AddRectFilled(a, b, White(.035f + .065f * hot + .085f * focus), rounding);
-            dl.AddRect(a, b, Ink(tint with { W = .055f + .38f * focus + .13f * hot }), rounding);
-            var color = Vector4.Lerp(new Vector4(.72f,.73f,.77f,1), Vector4.One, MathF.Max(hot, focus));
-            float y = (a.Y + b.Y) * .5f;
-            var text = entries[i].Label;
-            var size = ImGui.CalcTextSize(text);
-            bool showIcon = b.X - a.X >= size.X + 43f * s;
-            if (showIcon)
-                Glyph(entries[i].Icon, new Vector2(a.X + 18f * s, y), 14f * s, i == requested ? tint : color);
-            float x = showIcon ? a.X + 35f * s : (a.X + b.X - size.X) * .5f;
-            if (size.X > b.X - a.X - 4f * s)
-            {
-                Glyph(entries[i].Icon, (a + b) / 2, 15f * s, color);
-                if (over == i) ImGui.SetTooltip(text);
-            }
-            else dl.AddText(new Vector2(MathF.Round(x), MathF.Round(y - size.Y * .5f)), Ink(color), text);
-        }
-        if (side && h > MathF.Max(2 * radius, count * row) + 86 * s)
-        {
-            const string help = "Molette ou clic pour naviguer";
-            var size = ImGui.CalcTextSize(help);
-            if (size.X < w)
-                dl.AddText(new Vector2(min.X + (w - size.X) * .5f, max.Y - size.Y - 6 * s), White(.63f), help);
-        }
-        return requested;
+        float t = Math.Clamp((float)(ImGui.GetTime() - since) / .22f, 0, 1);
+        return 1f - (1 - t) * (1 - t) * (1 - t);
     }
 
-    private void DrawWheel(Vector2 c, float r, float angle, int selected, Vector4 tint, float s)
+    // La fenêtre racine est limitée au disque. Les coins transparents ne captent pas la souris.
+    internal ImGuiWindowFlags Prepare(float s)
+    {
+        var view = ImGui.GetMainViewport();
+        var side = Diameter(s) * s;
+        var origin = view.WorkPos;
+        var space = Vector2.Max(Vector2.Zero, view.WorkSize - new Vector2(side));
+        var home = origin + new Vector2(MathF.Max(0, (space.X - 720 * s) * .5f), space.Y * .5f);
+        var mouse = ImGui.GetMousePos();
+        if (dragging && ImGui.IsMouseDown(ImGuiMouseButton.Left)) position = mouse - grip;
+        position = Vector2.Clamp(position ?? home, origin, origin + space);
+        ImGui.SetNextWindowPos(position.Value, ImGuiCond.Always);
+        var dist = Vector2.Distance(position.Value + new Vector2(side * .5f), mouse);
+        return !dragging && !ImGui.IsMouseDown(ImGuiMouseButton.Left) && dist > side * .49f
+            ? Flags | ImGuiWindowFlags.NoMouseInputs : Flags;
+    }
+
+    // L'angle utilisé pour le clic est celui de l'image visible, même en cours de rotation.
+    internal bool Draw(string name, int page, float s, Vector4 accent, Action<int> select,
+                       Action drawPage, Action<Vector2, Vector2>? background = null)
+    {
+        var view = ImGui.GetMainViewport();
+        var size = ImGui.GetWindowSize();
+        var pos = ImGui.GetWindowPos();
+        var c = pos + size * .5f;
+        float radius = MathF.Min(size.X, size.Y) * .48f;
+        float step = Step;
+        var clock = ImGui.GetTime();
+        if (ImGui.IsWindowAppearing())
+        {
+            appeared = clock;
+            rotation = opened ? -step * target : RestAngle;
+        }
+        if (opened && current >= 0 && current != page) target = page;
+        if (!opened && current < 0) target = page;
+        var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, .1f);
+        float blend = 1 - MathF.Exp(-18f * dt);
+        var mouse = ImGui.GetMousePos() - c;
+        float distance = mouse.Length() / radius;
+        ImGui.SetCursorScreenPos(pos);
+        bool clicked = ImGui.InvisibleButton("##rotor", size);
+        bool inside = ImGui.IsItemHovered() && distance <= 1;
+        bool hub = inside && distance <= .48f;
+        int over = -1;
+        if (inside && distance >= .60f)
+        {
+            float angle = MathF.Atan2(mouse.Y, mouse.X) - rotation;
+            for (int i = 0; i < entries.Length; i++)
+                if (MathF.Abs(MathF.IEEERemainder(angle - i * step, Tau)) <= step * .5f - .024f)
+                {
+                    over = i;
+                    break;
+                }
+        }
+        if (inside && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) return false;
+        if (ImGui.IsItemActivated()) grip = ImGui.GetMousePos() - pos;
+        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left) &&
+            (grip - size * .5f).Length() <= radius * .48f)
+            dragging = true;
+        if (clicked && !dragging)
+        {
+            if (hub)
+            {
+                if (!opened) return false;
+                opened = false;
+                current = -1;
+            }
+            else if (over >= 0)
+            {
+                if (opened && over == current) { opened = false; current = -1; }
+                else { opened = true; target = over; }
+            }
+        }
+        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) dragging = false;
+        if (dragging) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+        else if (hub || over >= 0) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        if (inside && !dragging)
+        {
+            wheel += ImGui.GetIO().MouseWheel;
+            if (MathF.Abs(wheel) >= 1)
+            {
+                target = (target - Math.Sign(wheel) + entries.Length) % entries.Length;
+                wheel = 0;
+                opened = true;
+            }
+        }
+        else wheel = 0;
+
+        if (opened && current != target)
+        {
+            current = target;
+            select(target);
+            changed = clock;
+        }
+
+        // L'éditeur est une seconde fenêtre, créée uniquement pour la rubrique choisie.
+        var margin = 12f * s;
+        var avail = Vector2.Max(new Vector2(1), view.WorkSize - new Vector2(2 * margin));
+        float gap = 48f * s;
+        var minW = MathF.Min(avail.X, 620f * s);
+        var maxW = MathF.Min(avail.X, 1160f * s);
+        var minH = MathF.Min(avail.Y, 350f * s);
+        float pw = Math.Clamp((width > 0 ? width : 700f) * s, minW, maxW);
+        float ph = Math.Clamp((height > 0 ? height : 654f) * s, minH, avail.Y);
+        var start = view.WorkPos + new Vector2(margin);
+        var limit = start + avail;
+        float right = limit.X - c.X - radius - gap;
+        float left = c.X - radius - gap - start.X;
+        bool flip = right < minW && left > right;
+        float room = flip ? left : right;
+        if (opened && room < minW && !dragging && avail.X >= minW + size.X + gap)
+        {
+            // Si la roue a été déposée au milieu de l'écran, dégager la place nécessaire.
+            var x = flip ? start.X + minW + gap : limit.X - minW - gap - size.X;
+            position = new Vector2(x, pos.Y);
+        }
+        if (room >= minW) maxW = Math.Min(maxW, room);
+        pw = Math.Min(pw, maxW);
+        float direction = flip ? -1 : 1;
+        float endAngle = opened ? (flip ? MathF.PI : 0f) - target * step : RestAngle;
+        rotation = MathF.IEEERemainder(rotation + MathF.IEEERemainder(endAngle - rotation, Tau) * blend, Tau);
+        for (int i = 0; i < entries.Length; i++)
+            hover[i] += ((i == over && !dragging ? 1f : 0f) - hover[i]) * blend;
+        hubHeat += ((hub ? 1f : 0f) - hubHeat) * blend;
+        var tint = Vector4.Lerp(new Vector4(.81f,.84f,.90f,1), accent, .32f);
+        DrawWheel(c, radius * (.94f + .06f * Ease(appeared)), rotation, opened ? current : -1,
+                  tint, s, dragging ? -1 : over, hub);
+        if (!opened) return true;
+
+        var reveal = Ease(changed);
+        var panelSize = new Vector2(pw, ph);
+        var panel = new Vector2(c.X + direction * (radius + gap - (1 - reveal) * 18f * s) - (flip ? pw : 0), c.Y - ph * .5f);
+        panel = Vector2.Clamp(panel, start, Vector2.Max(start, limit - panelSize));
+        var edge = panel + new Vector2(flip ? pw : 0, Math.Clamp(c.Y - panel.Y, 30f * s, Math.Max(30f * s, ph - 30f * s)));
+        if ((edge.X - c.X) * direction > radius)
+        {
+            var dl = ImGui.GetWindowDrawList();
+            var a = c + new Vector2(direction * radius, 0);
+            var mid = (a.X + edge.X) * .5f;
+            dl.PushClipRect(view.WorkPos, view.WorkPos + view.WorkSize, false);
+            dl.AddBezierCubic(a, new Vector2(mid,a.Y), new Vector2(mid,edge.Y), edge,
+                              Ink(tint with { W = .82f * reveal }), 1.45f * s, 24);
+            dl.AddCircleFilled(a, 2.4f * s, Ink(tint), 16);
+            dl.PopClipRect();
+        }
+        ImGui.SetNextWindowPos(panel, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(panelSize, ImGuiCond.Appearing);
+        ImGui.SetNextWindowSizeConstraints(new Vector2(minW, minH), new Vector2(maxW, avail.Y));
+        using var fade = ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * (.16f + .84f * reveal));
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        using var outline = ImRaii.PushStyle(ImGuiStyleVar.WindowBorderSize, 1f);
+        bool visible = ImGui.Begin("###Powerl3ssEditor" + name, ImGuiWindowFlags.NoTitleBar |
+            ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoSavedSettings |
+            ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        try
+        {
+            if (!visible) return true;
+            var actual = ImGui.GetWindowSize();
+            width = actual.X / s;
+            height = actual.Y / s;
+            var origin = ImGui.GetWindowPos();
+            background?.Invoke(origin, actual);
+            var list = ImGui.GetWindowDrawList();
+            float header = 52f * s;
+            var line = origin + new Vector2(16f * s, header);
+            list.AddLine(line, line + new Vector2(actual.X - 32f * s, 0), White(.13f), s);
+            Glyph(entries[current].Icon, origin + new Vector2(27, 26) * s, 18f * s, tint);
+            var text = name + "   /   " + entries[current].Label;
+            list.AddText(origin + new Vector2(48f * s, (header - ImGui.GetTextLineHeight()) * .5f), White(.96f), text);
+            ImGui.SetCursorPos(new Vector2(actual.X - 44f * s, 10f * s));
+            if (ImGui.InvisibleButton("##back", new Vector2(32f * s)))
+            {
+                opened = false;
+                current = -1;
+                return true;
+            }
+            bool back = ImGui.IsItemHovered();
+            if (back) ImGui.SetTooltip("Revenir à la roue");
+            Glyph(FontAwesomeIcon.Times, origin + new Vector2(actual.X - 28f * s, 26f * s), 16f * s,
+                  back ? Vector4.One : tint);
+            ImGui.SetCursorPos(new Vector2(0, header + 6f * s));
+            using var child = ImRaii.Child("##page", new Vector2(actual.X, Math.Max(1f, actual.Y - header - 12f * s)), false);
+            if (child.Success)
+            {
+                using var inset = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(10 * s));
+                drawPage();
+            }
+        }
+        finally { ImGui.End(); }
+        return true;
+    }
+
+    private void DrawWheel(Vector2 c, float r, float angle, int selected, Vector4 tint, float s, int over, bool hub)
     {
         var dl = ImGui.GetWindowDrawList();
-        float step = Tau / entries.Length;
-        dl.AddCircleFilled(c, r, Shadow(.18f), 96);
-        dl.AddCircle(c, r, White(.12f), 96);
+        float step = Step;
         for (int i = 0; i < entries.Length; i++)
         {
             var mid = angle + step * i;
@@ -200,17 +283,19 @@ internal sealed class SettingsDial
                 : new Vector4(.21f,.215f,.24f,1);
             dl.PathArcTo(c, r * .8f, start, end, 28);
             dl.PathStroke(Ink(Vector4.Lerp(fill, Vector4.One, hover[i] * .12f)), ImDrawFlags.None, r * .36f);
+            dl.PathArcTo(c, r * .98f, start, end, 28);
+            dl.PathStroke(White(.105f), ImDrawFlags.None, s);
             if (i == selected)
             {
                 dl.PathArcTo(c, r * .98f, start, end, 28);
                 dl.PathStroke(Ink(tint), ImDrawFlags.None, 1.7f * s);
-                for (int j = 0; j < 20; j++)
+                for (int j = 0; j < 28; j++)
                 {
-                    float tick = start + (end - start) * (j + .5f) / 20;
-                    dl.AddLine(c + Unit(tick) * r * .90f, c + Unit(tick + .018f) * r * .96f, White(.22f), s);
+                    float tick = start + (end - start - .14f) * (j + .5f) / 28;
+                    dl.AddLine(c + Unit(tick) * r * .63f, c + Unit(tick + .14f) * r * .97f, White(.09f), s);
                 }
             }
-            Glyph(entries[i].Icon, c + Unit(mid) * r * .79f, r * .18f,
+            Glyph(entries[i].Icon, c + Unit(mid) * r * .79f, r * .15f,
                 i == selected ? Vector4.One : Vector4.Lerp(new Vector4(.67f,.68f,.73f,1), Vector4.One, hover[i]));
         }
 
@@ -219,9 +304,24 @@ internal sealed class SettingsDial
             dl.AddCircleFilled(c + new Vector2(0, s * 3), cap + i * s * 1.6f, Shadow(.085f), 64);
         dl.AddCircleFilled(c, cap, Ink(new Vector4(.78f,.77f,.76f,1)), 64);
         dl.AddCircle(c, cap, White(.87f), 64, 1.4f * s);
+        dl.PathArcTo(c, cap, -2.72f, -.57f, 40);
+        dl.PathStroke(Ink(new Vector4(1f, .89f, .82f, .84f)), ImDrawFlags.None, 2f * s);
+        for (int i = 0; i < 80; i++)
+        {
+            var axis = Unit(i * Tau / 80 + angle);
+            dl.AddLine(c + axis * cap * .81f, c + axis * cap * .85f, Shadow(.35f), s);
+        }
         dl.AddCircle(c, cap * .81f, Shadow(.64f), 64, 1.5f * s);
         dl.AddCircleFilled(c - new Vector2(0, s), cap * .77f, Ink(new Vector4(.94f,.935f,.93f,1)), 64);
         dl.AddCircle(c, cap * .72f, Shadow(.14f), 64);
+        if (over >= 0 || hub)
+        {
+            var label = over >= 0 ? entries[over].Label : opened ? "Retour" : "Fermer";
+            float px = MathF.Min(15f * s, ImGui.GetFontSize() * cap * 1.32f / Math.Max(1, ImGui.CalcTextSize(label).X));
+            var extent = ImGui.CalcTextSize(label) * (px / ImGui.GetFontSize());
+            dl.AddText(ImGui.GetFont(), px, c - extent / 2f, Shadow(.88f), label);
+            return;
+        }
         for (int i = -1; i <= 1; i++)
         {
             var pos = c + new Vector2(0, i * cap * .14f);
