@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using Dalamud.Interface.ManagedFontAtlas;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -7,7 +9,7 @@ using Dalamud.Interface.Utility.Raii;
 namespace Powerl3ss.Settings;
 
 /// <summary>Cadran autonome, partagé en source pour que chaque plugin reste installable seul.</summary>
-internal sealed class SettingsDial
+internal sealed class SettingsDial : IDisposable
 {
     private readonly (FontAwesomeIcon Icon, string Label)[] entries;
     private readonly float[] hover;
@@ -53,10 +55,119 @@ internal sealed class SettingsDial
     }
     private const float Tau = MathF.PI * 2f;
 
-    internal SettingsDial(params (FontAwesomeIcon Icon, string Label)[] entries)
+    internal SettingsDial(IFontAtlas atlas, params (FontAwesomeIcon Icon, string Label)[] entries)
     {
         this.entries = entries;
         hover = new float[entries.Length];
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "seguisb.ttf");
+        fonts = new[]
+        {
+            BuildFont(atlas, path, 24f),
+            BuildFont(atlas, path, 20f),
+            BuildFont(atlas, path, 17f),
+            BuildFont(atlas, path, 14f),
+        };
+    }
+
+    private readonly IFontHandle[] fonts;
+
+    // Chaque taille est rastérisée par l'atlas de Dalamud, jamais redimensionnée au dessin.
+    private static IFontHandle BuildFont(IFontAtlas atlas, string path, float px) =>
+        atlas.NewDelegateFontHandle(e => e.OnPreBuild(tk =>
+        {
+            if (!File.Exists(path))
+            {
+                tk.AddDalamudDefaultFont(px);
+                return;
+            }
+
+            var config = new SafeFontConfig
+            {
+                SizePx = px,
+                GlyphRanges = new ushort[] { 0x20, 0xFF, 0 },
+                PixelSnapH = true,
+                OversampleH = 1,
+                OversampleV = 1,
+            };
+            tk.Font = tk.AddFontFromFile(path, config);
+        }));
+
+    public void Dispose()
+    {
+        foreach (var font in fonts) font.Dispose();
+    }
+
+    // Mesurer l'encre plutôt que la hauteur de ligne, qui inclut des marges asymétriques.
+    private static unsafe Vector4 Bounds(string text)
+    {
+        var font = ImGui.GetFont();
+        float scale = ImGui.GetFontSize() / font.FontSize;
+        float x = 0, left = float.MaxValue, top = float.MaxValue;
+        float right = float.MinValue, bottom = float.MinValue;
+        foreach (var ch in text)
+        {
+            var glyph = font.FindGlyph(ch);
+            if (glyph == null) continue;
+            if (ch != ' ')
+            {
+                left = MathF.Min(left, x + glyph->X0);
+                top = MathF.Min(top, glyph->Y0);
+                right = MathF.Max(right, x + glyph->X1);
+                bottom = MathF.Max(bottom, glyph->Y1);
+            }
+            x += glyph->AdvanceX;
+        }
+        return new Vector4(left, top, right, bottom) * scale;
+    }
+
+    private static void DrawLine(string text, Vector4 box, Vector2 center)
+    {
+        float x = MathF.Round(center.X - (box.X + box.Z) * .5f);
+        float y = MathF.Round(center.Y - (box.Y + box.W) * .5f);
+        ImGui.GetWindowDrawList().AddText(new Vector2(x, y), Ink(new Vector4(.12f, .13f, .16f, 1)), text);
+    }
+
+    private static bool Fits(float width, float height, float diameter) =>
+        width * width + height * height <= diameter * diameter;
+
+    private static bool TryLabel(string label, Vector2 center, float diameter)
+    {
+        var box = Bounds(label);
+        if (Fits(box.Z - box.X, box.W - box.Y, diameter))
+        {
+            DrawLine(label, box, center);
+            return true;
+        }
+
+        // Laisser les mots et les accents entiers sur les cadrans compacts.
+        if (label != "Prix affichés") return false;
+        var a = Bounds("Prix");
+        var b = Bounds("affichés");
+        float gap = MathF.Ceiling(ImGui.GetFontSize() * .18f);
+        float height = (a.W - a.Y) + gap + (b.W - b.Y);
+        if (!Fits(MathF.Max(a.Z - a.X, b.Z - b.X), height, diameter)) return false;
+        DrawLine("Prix", a, center - new Vector2(0, (gap + b.W - b.Y) * .5f));
+        DrawLine("affichés", b, center + new Vector2(0, (gap + a.W - a.Y) * .5f));
+        return true;
+    }
+
+    private void DrawLabel(string label, Vector2 center, float radius)
+    {
+        float diameter = radius * 1.31f;
+        foreach (var font in fonts)
+        {
+            if (!font.Available) continue;
+            using var scope = font.Push();
+            if (TryLabel(label, center, diameter)) return;
+        }
+
+        // Secours pendant une reconstruction de l'atlas ou si une police est indisponible.
+        if (TryLabel(label, center, diameter)) return;
+        var extent = ImGui.CalcTextSize(label);
+        float ratio = Math.Min(1f, diameter / Math.Max(1f, extent.Length()));
+        var pos = center - extent * (.5f * ratio);
+        ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), ImGui.GetFontSize() * ratio,
+            new Vector2(MathF.Round(pos.X), MathF.Round(pos.Y)), Shadow(.92f), label);
     }
 
     private static Vector2 Unit(float angle) => new(MathF.Cos(angle), MathF.Sin(angle));
@@ -479,9 +590,7 @@ internal sealed class SettingsDial
         if (over >= 0 || hub)
         {
             var label = over >= 0 ? entries[over].Label : opened ? "Retour" : "Fermer";
-            float px = MathF.Min(15f * s, ImGui.GetFontSize() * cap * 1.32f / Math.Max(1, ImGui.CalcTextSize(label).X));
-            var extent = ImGui.CalcTextSize(label) * (px / ImGui.GetFontSize());
-            dl.AddText(ImGui.GetFont(), px, c - extent / 2f, Shadow(.88f), label);
+            DrawLabel(label, c, cap);
             return;
         }
         for (int i = -1; i <= 1; i++)
