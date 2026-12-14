@@ -64,12 +64,97 @@ internal sealed class SettingsDial
     private static uint White(float a) => Ink(new Vector4(1, 1, 1, a));
     private static uint Shadow(float a) => Ink(new Vector4(0, 0, 0, a));
 
+    // Dessin à la résolution de l'écran, sans rééchantillonnage de la police d'icônes.
+    // Les coordonnées suivent une grille de 24 unités. Le centre reste calé sur les pixels.
     private static void Glyph(FontAwesomeIcon icon, Vector2 center, float size, Vector4 color)
     {
-        using var font = ImRaii.PushFont(UiBuilder.IconFont);
-        var text = icon.ToIconString();
-        var extent = ImGui.CalcTextSize(text) * (size / ImGui.GetFontSize());
-        ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), size, center - extent / 2f, Ink(color), text);
+        var dl = ImGui.GetWindowDrawList();
+        var ink = Ink(color);
+        float k = MathF.Round(size) / 24f;
+        float pen = MathF.Max(1.35f, 1.8f * k);
+        var origin = new Vector2(MathF.Round(center.X), MathF.Round(center.Y)) - new Vector2(12f * k);
+        Vector2 P(float x, float y) => origin + new Vector2(x, y) * k;
+        void Line(float x, float y, float u, float v) => dl.AddLine(P(x,y), P(u,v), ink, pen);
+        void Dot(float x, float y, float r) => dl.AddCircleFilled(P(x,y), r * k, ink, 12);
+        void Ring(float x, float y, float r) => dl.AddCircle(P(x,y), r * k, ink, 28, pen);
+        void At(float x, float y) => dl.PathLineTo(P(x,y));
+        void Curve(float a, float b, float d, float e, float x, float y) =>
+            dl.PathBezierCubicCurveTo(P(a,b), P(d,e), P(x,y), 10);
+        void Stroke(bool closed = false) => dl.PathStroke(ink, closed ? ImDrawFlags.Closed : ImDrawFlags.None, pen);
+
+        switch (icon)
+        {
+            case FontAwesomeIcon.Home:
+                At(3,10); At(11,3.5f); Curve(11.6f,3,12.4f,3,13,3.5f); At(21,10);
+                At(21,19); Curve(21,20,20,21,19,21); At(15,21); At(15,14);
+                At(9,14); At(9,21); At(5,21); Curve(4,21,3,20,3,19); Stroke(true);
+                break;
+            case FontAwesomeIcon.Columns:
+                dl.AddRect(P(2,4), P(22,20), ink, 3*k, ImDrawFlags.None, pen);
+                Line(2,9,22,9); Line(10,9,10,20);
+                break;
+            case FontAwesomeIcon.MapMarkedAlt:
+                At(3,7); At(3,21); At(9,18); At(15,21); At(21,18); At(21,7); Stroke();
+                At(12,16); Curve(10,14,6.5f,10.5f,6.5f,7.5f); Curve(6.5f,.2f,17.5f,.2f,17.5f,7.5f);
+                Curve(17.5f,10.5f,14,14,12,16); Stroke(); Dot(12,7.5f,1.8f);
+                break;
+            case FontAwesomeIcon.Palette:
+                At(12,2); Curve(6,2,2,6.5f,2,12); Curve(2,18,6.6f,22,12,22);
+                Curve(17,22,10,15,16,15); At(18,15); Curve(25,15,22,2,12,2); Stroke();
+                Dot(6.5f,12,1.25f); Dot(9,7.5f,1.25f); Dot(14,6.5f,1.25f); Dot(18,10,1.25f);
+                break;
+            case FontAwesomeIcon.Bell:
+                At(4,17); Curve(3,16,6,15,6,10); Curve(6,1,18,1,18,10);
+                Curve(18,15,21,16,20,17); Stroke(true);
+                Line(12,2,12,4); At(9.5f,20); Curve(10.3f,22,13.7f,22,14.5f,20); Stroke();
+                break;
+            case FontAwesomeIcon.Users:
+                Ring(9,8,4); At(2,21); At(2,19); Curve(2,13,16,13,16,19); At(16,21); Stroke();
+                At(16,4); Curve(21,5,21,11,16,12); Stroke();
+                At(18,15); Curve(21,15.5f,22,17,22,20.5f); Stroke();
+                break;
+            case FontAwesomeIcon.ShieldAlt:
+                At(12,2); At(20.5f,5.5f); At(20.5f,10); Curve(20.5f,16,16,20,12,22);
+                Curve(8,20,3.5f,16,3.5f,10); At(3.5f,5.5f); Stroke(true);
+                At(8,11); At(11,14); At(16,9); Stroke();
+                break;
+            case FontAwesomeIcon.InfoCircle:
+                Ring(12,12,9.5f); Dot(12,7.5f,1.25f);
+                At(10,11); At(12,11); At(12,17); Stroke(); Line(9.5f,17,14.5f,17);
+                break;
+            case FontAwesomeIcon.Coins:
+                At(3,6); Curve(3,1.4f,21,1.4f,21,6); Curve(21,10.6f,3,10.6f,3,6); Stroke();
+                for (int i = 0; i < 2; i++)
+                {
+                    float y = 6 + 5.5f * i;
+                    At(3,y); At(3,y+5.5f); Curve(3,y+10,21,y+10,21,y+5.5f); At(21,y); Stroke();
+                }
+                break;
+            case FontAwesomeIcon.BoxOpen:
+                At(12,2); At(21,7); At(21,17); At(12,22); At(3,17); At(3,7); Stroke(true);
+                At(3,7); At(12,12); At(21,7); Stroke(); Line(12,12,12,22); Line(7.5f,4.5f,16.5f,9.5f);
+                break;
+            case FontAwesomeIcon.Tasks:
+                for (int y = 5; y <= 19; y += 7)
+                {
+                    At(2,y); At(4,y+2); At(8,y-2); Stroke(); Line(11,y,22,y);
+                }
+                break;
+            case FontAwesomeIcon.Desktop:
+                dl.AddRect(P(2,3), P(22,17), ink, 2.5f*k, ImDrawFlags.None, pen);
+                Line(12,17,12,21); Line(7,21,17,21);
+                break;
+            case FontAwesomeIcon.Eye:
+                At(1.5f,12); Curve(7,2,17,2,22.5f,12); Curve(17,22,7,22,1.5f,12); Stroke();
+                Ring(12,12,3.5f);
+                break;
+            case FontAwesomeIcon.Times:
+                Line(4,4,20,20); Line(4,20,20,4);
+                break;
+            default:
+                Ring(12,12,9); Dot(12,12,2);
+                break;
+        }
     }
 
     private static float Ease(double since)
@@ -111,6 +196,7 @@ internal sealed class SettingsDial
             appeared = clock;
             rotation = opened ? -step * target : RestAngle;
         }
+        radius *= .94f + .06f * Ease(appeared);
         if (opened && current >= 0 && current != page) target = page;
         if (!opened && current < 0) target = page;
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, .1f);
@@ -126,7 +212,7 @@ internal sealed class SettingsDial
         {
             float angle = MathF.Atan2(mouse.Y, mouse.X) - rotation;
             for (int i = 0; i < entries.Length; i++)
-                if (MathF.Abs(MathF.IEEERemainder(angle - i * step, Tau)) <= step * .5f - .024f)
+                if (Contains(distance, MathF.Abs(MathF.IEEERemainder(angle - i * step, Tau)), step * .5f))
                 {
                     over = i;
                     break;
@@ -203,7 +289,7 @@ internal sealed class SettingsDial
             hover[i] += ((i == over && !dragging ? 1f : 0f) - hover[i]) * blend;
         hubHeat += ((hub ? 1f : 0f) - hubHeat) * blend;
         var tint = Vector4.Lerp(new Vector4(.81f,.84f,.90f,1), accent, .32f);
-        DrawWheel(c, radius * (.94f + .06f * Ease(appeared)), rotation, opened ? current : -1,
+        DrawWheel(c, radius, rotation, opened ? current : -1,
                   tint, s, dragging ? -1 : over, hub);
         if (!opened) return true;
 
@@ -270,6 +356,93 @@ internal sealed class SettingsDial
         return true;
     }
 
+    private const float Inner = .60f;
+    private const float Outer = .98f;
+    private const float Gutter = .011f;
+    private const float Corner = .066f;
+
+    // Même profil pour le dessin et la souris : l'espace entre deux touches n'est pas cliquable.
+    private static bool Contains(float distance, float offset, float half)
+    {
+        if (distance < Inner || distance > Outer || offset > half) return false;
+        float edge = distance * MathF.Sin(half - offset) - Gutter;
+        if (edge < 0) return false;
+        float inset = MathF.Min(distance - Inner, Outer - distance);
+        if (edge >= Corner || inset >= Corner) return true;
+        return (Corner - edge) * (Corner - edge) + (Corner - inset) * (Corner - inset) <= Corner * Corner;
+    }
+
+    // Le contour est concave. Un ruban de quadrilatères suit les deux arcs sans combler le centre.
+    private static void Segment(ImDrawListPtr dl, Vector2 center, float radius, float mid, float step,
+                                float heat, bool active, Vector4 tint, float s)
+    {
+        const int round = 7;
+        int arc = step > 1f ? 32 : 18;
+        int last = arc + 2 * round;
+        Span<Vector2> outer = stackalloc Vector2[last + 1];
+        Span<Vector2> inner = stackalloc Vector2[last + 1];
+        float start = mid - step * .5f;
+        float end = mid + step * .5f;
+        float outside = Outer * radius;
+        float inside = Inner * radius;
+        float corner = Corner * radius;
+        float gap = Gutter * radius;
+        float da = MathF.Asin((gap + corner) / outside);
+        float db = MathF.Asin((gap + corner) / inside);
+        for (int j = 0; j <= arc; j++)
+        {
+            float t = (float)j / arc;
+            outer[round + j] = center + Unit(start + da + t * (step - 2*da)) * outside;
+            inner[round + j] = center + Unit(start + db + t * (step - 2*db)) * inside;
+        }
+        for (int j = 0; j < round; j++)
+        {
+            float a = j * MathF.PI / (2 * round);
+            float cut = corner * (1 - MathF.Sin(a));
+            float offset = gap + corner * (1 - MathF.Cos(a));
+            float ro = outside - cut;
+            float ri = inside + cut;
+            float ao = MathF.Asin(offset / ro);
+            float ai = MathF.Asin(offset / ri);
+            outer[j] = center + Unit(start + ao) * ro;
+            outer[last-j] = center + Unit(end - ao) * ro;
+            inner[j] = center + Unit(start + ai) * ri;
+            inner[last-j] = center + Unit(end - ai) * ri;
+        }
+
+        var baseColor = new Vector4(.193f, .198f, .222f, .985f);
+        var fill = Vector4.Lerp(baseColor, tint, (active ? .24f : 0f) + heat * .13f);
+        var saved = dl.Flags;
+        try
+        {
+            // Le lissage est appliqué au contour, jamais aux jointures internes du ruban.
+            dl.Flags &= ~ImDrawListFlags.AntiAliasedFill;
+            for (int j = 0; j < last; j++)
+            {
+                float light = .029f * (1 - (outer[j].Y - center.Y) / outside);
+                dl.AddQuadFilled(outer[j], outer[j+1], inner[j+1], inner[j],
+                                 Ink(Vector4.Lerp(fill, Vector4.One, light)));
+            }
+        }
+        finally { dl.Flags = saved; }
+
+        for (int j = 0; j <= last; j++) dl.PathLineTo(outer[j]);
+        for (int j = last; j >= 0; j--) dl.PathLineTo(inner[j]);
+        var rim = Vector4.Lerp(fill, tint, active ? .76f : .07f + heat * .18f);
+        dl.PathStroke(Ink(rim), ImDrawFlags.Closed, MathF.Max(1f, 1.15f * s));
+        if (!active) return;
+
+        // Satin discret aux extrémités, zone centrale libre pour le pictogramme.
+        int lines = (int)(step * 29);
+        for (int j = 0; j < lines; j++)
+        {
+            float a = start + db + (step - db - da - .10f) * j / (lines - 1);
+            if (MathF.Abs(a + .05f - mid) < .165f) continue;
+            dl.AddLine(center + Unit(a) * (inside + 2*s), center + Unit(a + .10f) * (outside - 2*s),
+                       White(.085f), s);
+        }
+    }
+
     private void DrawWheel(Vector2 c, float r, float angle, int selected, Vector4 tint, float s, int over, bool hub)
     {
         var dl = ImGui.GetWindowDrawList();
@@ -277,32 +450,21 @@ internal sealed class SettingsDial
         for (int i = 0; i < entries.Length; i++)
         {
             var mid = angle + step * i;
-            var start = mid - step * .5f + .029f;
-            var end = mid + step * .5f - .029f;
-            var fill = i == selected ? Vector4.Lerp(new Vector4(.21f,.22f,.25f,1), tint, .24f)
-                : new Vector4(.21f,.215f,.24f,1);
-            dl.PathArcTo(c, r * .8f, start, end, 28);
-            dl.PathStroke(Ink(Vector4.Lerp(fill, Vector4.One, hover[i] * .12f)), ImDrawFlags.None, r * .36f);
-            dl.PathArcTo(c, r * .98f, start, end, 28);
-            dl.PathStroke(White(.105f), ImDrawFlags.None, s);
-            if (i == selected)
-            {
-                dl.PathArcTo(c, r * .98f, start, end, 28);
-                dl.PathStroke(Ink(tint), ImDrawFlags.None, 1.7f * s);
-                for (int j = 0; j < 28; j++)
-                {
-                    float tick = start + (end - start - .14f) * (j + .5f) / 28;
-                    dl.AddLine(c + Unit(tick) * r * .63f, c + Unit(tick + .14f) * r * .97f, White(.09f), s);
-                }
-            }
-            Glyph(entries[i].Icon, c + Unit(mid) * r * .79f, r * .15f,
-                i == selected ? Vector4.One : Vector4.Lerp(new Vector4(.67f,.68f,.73f,1), Vector4.One, hover[i]));
+            Segment(dl, c, r, mid, step, hover[i], i == selected, tint, s);
+            Glyph(entries[i].Icon, c + Unit(mid) * r * .79f, r * .167f,
+                i == selected ? Vector4.One : Vector4.Lerp(new Vector4(.80f,.81f,.85f,1), Vector4.One, hover[i]));
         }
 
-        var cap = r * (.44f + .025f * hubHeat);
+        var cap = r * (.465f + .013f * hubHeat);
         for (int i = 5; i > 0; i--)
             dl.AddCircleFilled(c + new Vector2(0, s * 3), cap + i * s * 1.6f, Shadow(.085f), 64);
-        dl.AddCircleFilled(c, cap, Ink(new Vector4(.78f,.77f,.76f,1)), 64);
+        dl.AddCircleFilled(c, cap, Ink(new Vector4(.72f,.715f,.71f,1)), 96);
+        for (int i = 1; i <= 12; i++)
+        {
+            float t = i / 12f;
+            var center = c - new Vector2(0, .087f * cap * t);
+            dl.AddCircleFilled(center, cap * (1 - .095f * t), White(.062f), 96);
+        }
         dl.AddCircle(c, cap, White(.87f), 64, 1.4f * s);
         dl.PathArcTo(c, cap, -2.72f, -.57f, 40);
         dl.PathStroke(Ink(new Vector4(1f, .89f, .82f, .84f)), ImDrawFlags.None, 2f * s);
@@ -311,7 +473,7 @@ internal sealed class SettingsDial
             var axis = Unit(i * Tau / 80 + angle);
             dl.AddLine(c + axis * cap * .81f, c + axis * cap * .85f, Shadow(.35f), s);
         }
-        dl.AddCircle(c, cap * .81f, Shadow(.64f), 64, 1.5f * s);
+        dl.AddCircle(c, cap * .81f, Shadow(.48f), 96, 1.35f * s);
         dl.AddCircleFilled(c - new Vector2(0, s), cap * .77f, Ink(new Vector4(.94f,.935f,.93f,1)), 64);
         dl.AddCircle(c, cap * .72f, Shadow(.14f), 64);
         if (over >= 0 || hub)
@@ -325,8 +487,8 @@ internal sealed class SettingsDial
         for (int i = -1; i <= 1; i++)
         {
             var pos = c + new Vector2(0, i * cap * .14f);
-            var half = new Vector2(cap * .2f, 0);
-            dl.AddLine(pos - half, pos + half, Shadow(.75f), 1.7f * s);
+            var half = new Vector2(cap * .17f, 0);
+            dl.AddLine(pos - half, pos + half, Shadow(.74f), 1.9f * s);
         }
     }
 }
