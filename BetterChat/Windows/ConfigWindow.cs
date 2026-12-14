@@ -150,7 +150,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
                                  .Push(ImGuiCol.Separator, Line);
 
         if (!dial.Draw("BetterChat", Array.IndexOf(Sections, page), S, Accent,
-                       i => page = Sections[i], DrawPage, DrawAnimatedBackground))
+                       i => page = Sections[i], DrawPage))
             IsOpen = false;
     }
 
@@ -253,7 +253,6 @@ public sealed partial class ConfigWindow : Window, IDisposable
                     plugin.ToggleChat();
             });
             changed |= ToggleRow("Masquer le chat du jeu", "Désactivé, les deux chats sont affichés côte à côte.", Cfg.HideNativeChat, v => Cfg.HideNativeChat = v);
-            changed |= ToggleRow("Fond animé des réglages", "Halos lumineux et particules derrière cette fenêtre.", Cfg.AnimatedSettingsBackground, v => Cfg.AnimatedSettingsBackground = v);
 
             SliderLabel("Opacité du fond des réglages", "À zéro, seul le contenu reste visible.");
             var opacity = Cfg.SettingsOpacity * 100f;

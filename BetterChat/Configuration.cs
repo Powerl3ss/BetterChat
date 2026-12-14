@@ -92,7 +92,6 @@ public class Configuration : IPluginConfiguration
     public Vector4 SecondaryColor { get; set; } = new(0.60f, 0.64f, 0.72f, 1.00f);
 
     // --- Fenêtre de réglages ---
-    public bool AnimatedSettingsBackground { get; set; }
     public float SettingsOpacity { get; set; } = 0.97f;
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
