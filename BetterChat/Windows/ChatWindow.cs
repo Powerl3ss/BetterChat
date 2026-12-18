@@ -239,6 +239,12 @@ public sealed partial class ChatWindow : Window, IDisposable
         DrawMessagesPanelAt(list, feed, origin + new Vector2(edge, top), origin + new Vector2(size.X - edge, top + height), opacity);
     }
 
+    /// <summary>
+    /// Début du texte des messages depuis le bord de la fenêtre : marge de la fenêtre jusqu'au panneau, un pixel de
+    /// contour, puis la marge du texte dans la liste. Les noms d'onglets et le titre d'un onglet détaché s'y alignent.
+    /// </summary>
+    internal static float MessagesTextLeft => MathF.Round(EdgeMargin * S + 1f + EdgeMargin * S);
+
     /// <summary>Le même panneau, placé en coordonnées d'écran (aperçu des réglages).</summary>
     internal static void DrawMessagesPanelAt(MessageList list, ChatFeed feed, Vector2 min, Vector2 max, float opacity)
     {

@@ -46,8 +46,11 @@ public sealed partial class ChatWindow
             total += widths[i];
         }
 
-        var shrink = total > available ? available / total : 1f;
-        var x = 0f; // chaque onglet a sa marge intérieure : le texte du premier s'aligne sur les messages
+        // Le premier onglet part du bord intérieur du panneau des messages : avec sa marge intérieure, son nom
+        // commence exactement là où commencent les messages (marge de la fenêtre, contour, marge du texte).
+        var x = MessagesTextLeft - TabPadding * S;
+        var room = MathF.Max(available - x, 10f);
+        var shrink = total > room ? room / total : 1f;
         var activeIndex = Math.Clamp(Cfg.ActiveTab, 0, count - 1);
 
         for (var i = 0; i < count; i++)

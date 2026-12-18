@@ -130,7 +130,7 @@ public sealed class DetachedTabWindow : Window
         var pinX = reattachX - iconSize - 2f * S;
         var buttonX = pinX - iconSize - 2f * S; // la loupe, le premier des trois boutons
 
-        var textPos = origin + new Vector2(EdgeMargin * S, MathF.Floor((height - ImGui.GetTextLineHeight()) / 2f));
+        var textPos = origin + new Vector2(MessagesTextLeft, MathF.Floor((height - ImGui.GetTextLineHeight()) / 2f)); // aligné sur les messages
         drawList.PushClipRect(origin, origin + new Vector2(buttonX - 4f * S, height), true);
         messages.DrawOutlinedText(drawList, textPos, TextMain, Tab.Name);
         drawList.PopClipRect();
