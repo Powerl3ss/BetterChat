@@ -30,6 +30,7 @@ public class Configuration : IPluginConfiguration
     // --- Messages ---
     public ChatStyle Style { get; set; } = ChatStyle.Modern;
     public float FontSize { get; set; } = 16f;
+    public float IconScale { get; set; } = 100f; // taille des icônes du chat, en pourcentage de leur taille native
     public bool ShowTimestamps { get; set; } = true;
     public bool ShowChannelTags { get; set; } = true;
     public bool UseGameColors { get; set; } = true;

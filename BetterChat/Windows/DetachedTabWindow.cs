@@ -100,7 +100,7 @@ public sealed class DetachedTabWindow : Window
         using (font != null ? font.Push() : null)
         {
             var size = ImGui.GetWindowSize();
-            var headerH = MathF.Round(ImGui.GetTextLineHeight() + 12f * S);
+            var headerH = MathF.Round(MathF.Max(ImGui.GetTextLineHeight() + 12f * S, IconButtonSize + 4f * S));
             var inputH = MathF.Round(ImGui.GetTextLineHeight() + 20f * S);
             var searchH = search.Update(inputH);
 

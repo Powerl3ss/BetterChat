@@ -55,6 +55,7 @@ public sealed partial class ChatWindow : Window, IDisposable
     public ChatWindow(Plugin plugin) : base("BetterChat###BetterChatWindow", BaseFlags)
     {
         this.plugin = plugin;
+        sharedConfig = plugin.Configuration;
         RespectCloseHotkey = false; // Échap sert à quitter la saisie, pas à fermer le chat
         Size = new Vector2(560, 320);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -171,7 +172,8 @@ public sealed partial class ChatWindow : Window, IDisposable
         using (font != null ? font.Push() : null)
         {
             var size = ImGui.GetWindowSize();
-            var tabH = MathF.Round(ImGui.GetTextLineHeight() + 14f * S);
+            // La barre d'onglets s'agrandit si des icônes agrandies ne tiennent plus dedans.
+            var tabH = MathF.Round(MathF.Max(ImGui.GetTextLineHeight() + 14f * S, IconButtonSize + 6f * S));
             var inputH = MathF.Round(ImGui.GetTextLineHeight() + 20f * S);
             var searchH = search.Update(inputH);
 
@@ -222,7 +224,7 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// </summary>
     internal static float RightButtonX(float windowWidth, FontAwesomeIcon icon, float buttonSize)
     {
-        var inset = (buttonSize - ConfigWindow.IconSize(icon).X) / 2f;
+        var inset = (buttonSize - ConfigWindow.IconSize(icon, IconScale).X) / 2f;
         return MathF.Round(windowWidth - EdgeMargin * S + inset - buttonSize); // sur un pixel entier, comme la croix et le fond
     }
 
@@ -240,8 +242,16 @@ public sealed partial class ChatWindow : Window, IDisposable
         ImGui.GetWindowDrawList().AddRectFilled(min, max, Col(new Vector4(0f, 0f, 0f, alpha)), 7f * S);
     }
 
-    /// <summary>La même taille pour tous les boutons à icône du chat, sur un nombre entier de pixels.</summary>
-    internal static float IconButtonSize => MathF.Round(ImGui.GetTextLineHeight() + 8f * S);
+    private static Configuration? sharedConfig;
+
+    /// <summary>Taille des icônes du chat réglée par le joueur : de 60 à 160 % de leur taille native.</summary>
+    internal static float IconScale => Math.Clamp(sharedConfig?.IconScale ?? 100f, 60f, 160f) / 100f;
+
+    /// <summary>
+    /// La même taille pour tous les boutons à icône du chat, sur un nombre entier de pixels. Elle grandit avec des
+    /// icônes agrandies ; réduites, les icônes gardent un bouton de la taille habituelle, plus facile à viser.
+    /// </summary>
+    internal static float IconButtonSize => MathF.Round(ImGui.GetTextLineHeight() * MathF.Max(1f, IconScale) + 8f * S);
 
     /// <summary>
     /// La croix de la police est nettement plus petite que les autres icônes : elle est tracée à la main,
@@ -249,8 +259,8 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// </summary>
     private static void DrawCloseCross(ImDrawListPtr drawList, Vector2 center, Vector4 color)
     {
-        var reach = ConfigWindow.IconGlyphSize(FontAwesomeIcon.Cog).Y / 2f * 0.72f;
-        var thickness = MathF.Max(1.5f, 2f * S);
+        var reach = ConfigWindow.IconGlyphSize(FontAwesomeIcon.Cog, IconScale).Y / 2f * 0.72f;
+        var thickness = MathF.Max(1.5f, 2f * S * MathF.Max(1f, IconScale));
 
         // Tracé direct : AddLine décale tout d'un demi-pixel en bas à droite, ce qui décentrait la croix.
         drawList.PathLineTo(center - new Vector2(reach, reach));
@@ -272,7 +282,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         var isCross = icon == FontAwesomeIcon.Times;
         var center = isCross
             ? new Vector2(MathF.Round(min.X + size / 2f), MathF.Round(min.Y + size / 2f))
-            : ConfigWindow.IconVisualCenter(icon, min, min + new Vector2(size, size));
+            : ConfigWindow.IconVisualCenter(icon, min, min + new Vector2(size, size), IconScale);
         var half = new Vector2(size / 2f, size / 2f);
 
         DrawIconBackdrop(center - half, center + half);
@@ -288,7 +298,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         if (isCross)
             DrawCloseCross(drawList, center, color);
         else
-            ConfigWindow.DrawIconCentered(icon, min, min + new Vector2(size, size), color);
+            ConfigWindow.DrawIconCentered(icon, min, min + new Vector2(size, size), color, IconScale);
 
         return clicked;
     }
