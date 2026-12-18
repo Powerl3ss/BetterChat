@@ -186,8 +186,7 @@ public sealed partial class ChatWindow : Window, IDisposable
 
             var top = tabH + searchH + tellsH;
             var translateH = input.AutoTranslateHeight(inputH);
-            ImGui.SetCursorPos(new Vector2(0, top));
-            messages.Draw(plugin.ActiveFeed, new Vector2(size.X, MathF.Max(size.Y - top - translateH - inputH, 10f)));
+            DrawMessagesPanel(messages, plugin.ActiveFeed, size, top, MathF.Max(size.Y - top - translateH - inputH, 10f), Cfg.WindowOpacity);
             input.DrawAutoTranslateBar(size, size.Y - inputH, translateH, inputH);
 
             ImGui.SetCursorPos(new Vector2(0, size.Y - inputH));
@@ -229,17 +228,27 @@ public sealed partial class ChatWindow : Window, IDisposable
     }
 
     /// <summary>
-    /// Fond arrondi et discret derrière une icône, à la place d'un contour : sur un dessin aussi petit, un contour
-    /// bave sur les côtés. Il s'estompe à mesure que le fond de la fenêtre devient opaque, où il ne sert plus à rien.
+    /// Panneau des messages, même design que la liste d'objectifs de DailyToDo : un cadre arrondi entre les marges
+    /// de la fenêtre, dont le fond suit l'opacité réglée (il disparaît avec une fenêtre transparente) et dont le
+    /// contour reste visible. La liste se dessine à l'intérieur, à un pixel du contour.
     /// </summary>
-    private void DrawIconBackdrop(Vector2 min, Vector2 max)
+    internal static void DrawMessagesPanel(MessageList list, ChatFeed feed, Vector2 size, float top, float height, float opacity)
     {
-        if (!Cfg.TextOutline || Cfg.OutlineStrength <= 0f)
-            return;
+        var origin = ImGui.GetWindowPos();
+        var edge = EdgeMargin * S;
+        DrawMessagesPanelAt(list, feed, origin + new Vector2(edge, top), origin + new Vector2(size.X - edge, top + height), opacity);
+    }
 
-        var transparency = 1f - Math.Clamp(Cfg.WindowOpacity, 0f, 1f);
-        var alpha = 0.55f * Math.Clamp(Cfg.OutlineStrength, 0f, 1f) * transparency;
-        ImGui.GetWindowDrawList().AddRectFilled(min, max, Col(new Vector4(0f, 0f, 0f, alpha)), 7f * S);
+    /// <summary>Le même panneau, placé en coordonnées d'écran (aperçu des réglages).</summary>
+    internal static void DrawMessagesPanelAt(MessageList list, ChatFeed feed, Vector2 min, Vector2 max, float opacity)
+    {
+        var drawList = ImGui.GetWindowDrawList();
+        var rounding = 8f * S;
+        drawList.AddRectFilled(min, max, Col(new Vector4(1f, 1f, 1f, 0.045f * Math.Clamp(opacity, 0f, 1f))), rounding);
+        drawList.AddRect(min, max, Col(new Vector4(1f, 1f, 1f, 0.10f)), rounding, ImDrawFlags.None, 1f);
+
+        ImGui.SetCursorScreenPos(min + Vector2.One);
+        list.Draw(feed, new Vector2(MathF.Max(max.X - min.X - 2f, 10f), MathF.Max(max.Y - min.Y - 2f, 10f)));
     }
 
     private static Configuration? sharedConfig;
@@ -285,8 +294,7 @@ public sealed partial class ChatWindow : Window, IDisposable
             : ConfigWindow.IconVisualCenter(icon, min, min + new Vector2(size, size), IconScale);
         var half = new Vector2(size / 2f, size / 2f);
 
-        DrawIconBackdrop(center - half, center + half);
-
+        // Pas de fond au repos, comme l'en-tête de DailyToDo : seuls le survol et l'état actif en dessinent un.
         if (active)
             drawList.AddRectFilled(center - half, center + half, Col(Accent with { W = 0.20f }), 7f * S);
         else if (hovered)

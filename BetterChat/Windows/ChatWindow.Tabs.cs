@@ -64,8 +64,7 @@ public sealed partial class ChatWindow
             x += width;
         }
 
-        // Soulignement de l'onglet actif et ligne sous la barre.
-        drawList.AddLine(origin + new Vector2(0, height), origin + new Vector2(size.X, height), Col(Line));
+        // Soulignement de l'onglet actif. Plus de ligne sous la barre : le panneau des messages structure la fenêtre.
         var lineTop = origin.Y + height - 2f * S;
         drawList.AddRectFilled(new Vector2(origin.X + underlineX + TabPadding * S, lineTop),
                                new Vector2(origin.X + underlineX + underlineW - TabPadding * S, origin.Y + height),

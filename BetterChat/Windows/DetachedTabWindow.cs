@@ -111,9 +111,9 @@ public sealed class DetachedTabWindow : Window
             DrawHeader(feed, size, headerH);
             search.Draw(size, headerH, searchH, inputH, FontAwesomeIcon.SignInAlt);
 
-            ImGui.SetCursorPos(new Vector2(0f, headerH + searchH));
             var translateH = input.AutoTranslateHeight(inputH);
-            messages.Draw(feed, new Vector2(size.X, MathF.Max(size.Y - headerH - searchH - translateH - inputH, 10f)));
+            DrawMessagesPanel(messages, feed, size, headerH + searchH,
+                              MathF.Max(size.Y - headerH - searchH - translateH - inputH, 10f), Cfg.WindowOpacity);
             input.DrawAutoTranslateBar(size, size.Y - inputH, translateH, inputH);
 
             ImGui.SetCursorPos(new Vector2(0f, size.Y - inputH));
@@ -135,7 +135,6 @@ public sealed class DetachedTabWindow : Window
         messages.DrawOutlinedText(drawList, textPos, TextMain, Tab.Name);
         drawList.PopClipRect();
 
-        drawList.AddLine(origin + new Vector2(0f, height), origin + new Vector2(size.X, height), Col(Line));
 
         // Le clic droit sur l'en-tête ouvre les options. L'en-tête reste libre pour déplacer la fenêtre.
         if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(origin, origin + new Vector2(buttonX, height), false) && ImGui.IsMouseClicked(ImGuiMouseButton.Right))

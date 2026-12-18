@@ -30,8 +30,9 @@ public sealed partial class ConfigWindow
 
             var inset = 14f * S;
             var listH = previewList.LastContentHeight > 0f ? previewList.LastContentHeight : ImGui.GetTextLineHeight() * 7f;
+            var edge = ChatWindow.EdgeMargin * S; // marges du panneau des messages dans le chat
             var min = ImGui.GetCursorScreenPos();
-            var max = min + new Vector2(pageWidth, MathF.Round(listH + inset * 2f));
+            var max = min + new Vector2(pageWidth, MathF.Round(listH + 2f + edge * 2f + inset * 2f));
             var drawList = ImGui.GetWindowDrawList();
 
             // Garder un contraste visible pour prévisualiser la transparence du chat.
@@ -42,8 +43,9 @@ public sealed partial class ConfigWindow
             drawList.AddRectFilled(chatMin, chatMax, Col(ChatWindow.WindowBg with { W = Math.Clamp(Cfg.WindowOpacity, 0f, 1f) }), 12f * S);
             drawList.AddRect(chatMin, chatMax, Col(Line), 12f * S);
 
-            ImGui.SetCursorScreenPos(chatMin);
-            previewList.Draw(previewFeed, chatMax - chatMin);
+            // Le même panneau que dans le chat, entre les marges de la fenêtre.
+            ChatWindow.DrawMessagesPanelAt(previewList, previewFeed, chatMin + new Vector2(edge, edge), chatMax - new Vector2(edge, edge),
+                                           Cfg.WindowOpacity);
 
             ImGui.SetCursorScreenPos(new Vector2(min.X, max.Y));
             ImGui.Dummy(new Vector2(pageWidth, 0f));

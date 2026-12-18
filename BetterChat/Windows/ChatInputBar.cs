@@ -147,9 +147,7 @@ public sealed class ChatInputBar
     public void Draw(Vector2 size, float height)
     {
         var pad = EdgeMargin * S;
-        var drawList = ImGui.GetWindowDrawList();
-        var origin = ImGui.GetWindowPos();
-        drawList.AddLine(origin + new Vector2(0, size.Y - height), origin + new Vector2(size.X, size.Y - height), Col(Line));
+        // Plus de ligne au-dessus de la saisie : elle s'aligne sur les marges du panneau des messages, juste en dessous.
 
         var typedChannel = ChatChannels.FromTypedPrefix(inputText);
         var channel = typedChannel ?? plugin.Game.CurrentChannel;
