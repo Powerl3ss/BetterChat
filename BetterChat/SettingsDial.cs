@@ -441,7 +441,7 @@ internal sealed class SettingsDial : IDisposable
             float header = 52f * s;
             var line = origin + new Vector2(16f * s, header);
             list.AddLine(line, line + new Vector2(actual.X - 32f * s, 0), White(.13f), s);
-            Glyph(entries[current].Icon, origin + new Vector2(27, 26) * s, 18f * s, tint);
+            Glyph(entries[current].Icon, origin + new Vector2(27, 26) * s, HeaderGlyph * s, tint);
             var text = name + "   /   " + entries[current].Label;
             list.AddText(origin + new Vector2(48f * s, (header - ImGui.GetTextLineHeight()) * .5f), White(.96f), text);
             ImGui.SetCursorPos(new Vector2(actual.X - 44f * s, 10f * s));
@@ -453,7 +453,7 @@ internal sealed class SettingsDial : IDisposable
             }
             bool back = ImGui.IsItemHovered();
             if (back) ImGui.SetTooltip("Revenir à la roue");
-            Glyph(FontAwesomeIcon.Times, origin + new Vector2(actual.X - 28f * s, 26f * s), 16f * s,
+            Glyph(FontAwesomeIcon.Times, origin + new Vector2(actual.X - 28f * s, 26f * s), HeaderGlyph * s,
                   back ? Vector4.One : tint);
             ImGui.SetCursorPos(new Vector2(0, header + 6f * s));
             using var child = ImRaii.Child("##page", new Vector2(actual.X, Math.Max(1f, actual.Y - header - 12f * s)), false);
@@ -466,6 +466,9 @@ internal sealed class SettingsDial : IDisposable
         finally { ImGui.End(); }
         return true;
     }
+
+    // Icônes de l'en-tête du panneau, rubrique et croix : 90 % de 18 px, toutes à la même taille.
+    private const float HeaderGlyph = 18f * .9f;
 
     private const float Inner = .60f;
     private const float Outer = .98f;

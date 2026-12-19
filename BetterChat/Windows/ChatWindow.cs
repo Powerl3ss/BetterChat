@@ -55,7 +55,6 @@ public sealed partial class ChatWindow : Window, IDisposable
     public ChatWindow(Plugin plugin) : base("BetterChat###BetterChatWindow", BaseFlags)
     {
         this.plugin = plugin;
-        sharedConfig = plugin.Configuration;
         RespectCloseHotkey = false; // Échap sert à quitter la saisie, pas à fermer le chat
         Size = new Vector2(560, 320);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -172,7 +171,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         using (font != null ? font.Push() : null)
         {
             var size = ImGui.GetWindowSize();
-            // La barre d'onglets s'agrandit si des icônes agrandies ne tiennent plus dedans.
+            // La barre d'onglets est au moins assez haute pour ses boutons à icône.
             var tabH = MathF.Round(MathF.Max(ImGui.GetTextLineHeight() + 14f * S, IconButtonSize + 6f * S));
             var inputH = MathF.Round(ImGui.GetTextLineHeight() + 20f * S);
             var searchH = search.Update(inputH);
@@ -257,14 +256,25 @@ public sealed partial class ChatWindow : Window, IDisposable
         list.Draw(feed, new Vector2(MathF.Max(max.X - min.X - 2f, 10f), MathF.Max(max.Y - min.Y - 2f, 10f)));
     }
 
-    private static Configuration? sharedConfig;
-
-    /// <summary>Taille des icônes du chat réglée par le joueur : de 60 à 160 % de leur taille native.</summary>
-    internal static float IconScale => Math.Clamp(sharedConfig?.IconScale ?? 100f, 60f, 160f) / 100f;
+    /// <summary>
+    /// Taille des icônes du chat : 90 % de leur taille native, arrondie au pixel comme dans les HUD des autres
+    /// plugins, pour que toutes les icônes d'en-tête aient exactement la même taille.
+    /// </summary>
+    internal static float IconScale
+    {
+        get
+        {
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                var native = ImGui.GetFontSize();
+                return native > 0f ? MathF.Round(native * 0.9f) / native : 0.9f;
+            }
+        }
+    }
 
     /// <summary>
-    /// La même taille pour tous les boutons à icône du chat, sur un nombre entier de pixels. Elle grandit avec des
-    /// icônes agrandies ; réduites, les icônes gardent un bouton de la taille habituelle, plus facile à viser.
+    /// La même taille pour tous les boutons à icône du chat, sur un nombre entier de pixels. Les icônes réduites
+    /// gardent un bouton de la taille habituelle, plus facile à viser.
     /// </summary>
     internal static float IconButtonSize => MathF.Round(ImGui.GetTextLineHeight() * MathF.Max(1f, IconScale) + 8f * S);
 

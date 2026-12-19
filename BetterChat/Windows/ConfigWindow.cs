@@ -781,7 +781,6 @@ public sealed partial class ConfigWindow : Window, IDisposable
                     using (ImRaii.Disabled(!Cfg.TextOutline))
                         changed |= SliderRow("Intensité du contour", null, Cfg.OutlineStrength, 0.1f, 1f, "%.2f", v => Cfg.OutlineStrength = v);
                     changed |= SliderRow("Taille du texte", null, Cfg.FontSize, 10f, 36f, "%.0f", v => Cfg.FontSize = MathF.Round(v));
-                    changed |= SliderRow("Taille des icônes", "Icônes de la barre d'onglets, des onglets détachés et de la recherche.", Cfg.IconScale, 60f, 160f, "%.0f %%", v => Cfg.IconScale = MathF.Round(v / 5f) * 5f);
                     changed |= SliderIntRow("Écart entre les messages", "En pixels. Les messages d'un même joueur, à la suite, restent collés.", Cfg.MessageSpacing, 0, 20, v => Cfg.MessageSpacing = v);
                     var nameIcon = (int)Cfg.NameIcon;
                     SettingRow("Icône à côté du nom", NameIconDescription(Cfg.NameIcon), 400f * S, () =>
@@ -861,7 +860,6 @@ public sealed partial class ConfigWindow : Window, IDisposable
             Cfg.TextOutline = d.TextOutline;
             Cfg.OutlineStrength = d.OutlineStrength;
             Cfg.FontSize = d.FontSize;
-            Cfg.IconScale = d.IconScale;
             Cfg.MessageSpacing = d.MessageSpacing;
             Cfg.NameIcon = d.NameIcon;
             Cfg.JobIconHeight = d.JobIconHeight;
