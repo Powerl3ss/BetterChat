@@ -287,29 +287,34 @@ public static class Tip
     }
 
     /// <summary>
-    /// Trait vertical « | » entre la colonne des icônes et le texte : un trait net d'un pixel, de la hauteur des
-    /// majuscules à peine dépassée et centré sur elles, avec le même écart de chaque côté. Assez court pour que les
-    /// traits de deux lignes voisines restent bien séparés, au lieu de former une colonne hachée.
+    /// Trait vertical « | » entre la colonne des icônes et le texte, avec le même écart de chaque côté. D'une ligne à
+    /// l'autre, les traits laissent tous le même petit vide : infobulles, menus et listes ont exactement le même rendu.
     /// </summary>
     private static void Bar(float middle)
     {
         var gap = MathF.Round(7f * S);
         ImGui.SameLine(0, gap);
-        DrawBar(ImGui.GetWindowDrawList(), ImGui.GetCursorScreenPos().X, middle);
+        DrawBar(ImGui.GetWindowDrawList(), ImGui.GetCursorScreenPos().X, middle,
+                ImGui.GetTextLineHeight() + ImGui.GetStyle().ItemSpacing.Y);
         ImGui.Dummy(new Vector2(1f, ImGui.GetTextLineHeight()));
         ImGui.SameLine(0, gap);
     }
 
-    /// <summary>Le trait « | » lui-même, à l'abscisse <paramref name="x"/>, centré sur <paramref name="middle"/>.</summary>
-    internal static void DrawBar(ImDrawListPtr drawList, float x, float middle)
+    /// <summary>
+    /// Le trait « | » lui-même, à l'abscisse <paramref name="x"/>, centré sur <paramref name="middle"/>. Il couvre
+    /// l'écart entre deux lignes (<paramref name="pitch"/>) moins un vide fixe : les traits de lignes voisines restent
+    /// séparés du même petit espace partout.
+    /// </summary>
+    internal static void DrawBar(ImDrawListPtr drawList, float x, float middle, float pitch)
     {
-        var (min, max) = GlyphInk('E', ImGui.GetFontSize());
-        var cap = max.Y > min.Y ? max.Y - min.Y : ImGui.GetTextLineHeight() * 0.6f;
-        var half = MathF.Round(cap * 0.6f);
+        var half = MathF.Floor((pitch - BarBreak) / 2f);
         var px = MathF.Round(x) + 0.5f;
         var y = MathF.Round(middle);
         drawList.AddLine(new Vector2(px, y - half), new Vector2(px, y + half), ImGui.GetColorU32(Dim with { W = 0.45f }), 1f);
     }
+
+    // Vide entre les traits de deux lignes voisines.
+    private static float BarBreak => MathF.Max(3f, MathF.Round(3f * S));
 
     // La colonne des icônes et des points : assez large pour la plus grande icône utilisée.
     // Juste la largeur de la plus grande icône (0,9 ligne) : l'écart jusqu'au trait est alors le même que du trait au texte.
@@ -532,7 +537,7 @@ public static class Tip
             dl.AddText(ImGui.GetFont(), drawSize, pos, ImGui.GetColorU32(iconColor), glyph);
         }
 
-        DrawBar(dl, min.X + MenuBarX, textMiddle);
+        DrawBar(dl, min.X + MenuBarX, textMiddle, rowH + ImGui.GetStyle().ItemSpacing.Y);
         dl.AddText(textPos, ImGui.GetColorU32(main), label);
 
         var right = max.X - 10f * S;

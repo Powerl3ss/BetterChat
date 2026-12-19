@@ -590,7 +590,7 @@ public sealed class ChatInputBar
         }
 
         // Trait « | » entre le point (ou l'icône) et le nom, avec le même écart de chaque côté, comme dans les infobulles.
-        Tip.DrawBar(dl, min.X + ChannelBarX, textY + Tip.CapMiddle());
+        Tip.DrawBar(dl, min.X + ChannelBarX, textY + Tip.CapMiddle(), rowH + ImGui.GetStyle().ItemSpacing.Y);
 
         // Nom du canal, dans sa couleur.
         dl.AddText(new Vector2(min.X + ChannelTextX, textY), Col(color with { W = 1f }), name);
