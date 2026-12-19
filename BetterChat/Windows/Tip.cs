@@ -295,15 +295,20 @@ public static class Tip
     {
         var gap = MathF.Round(7f * S);
         ImGui.SameLine(0, gap);
-        var x = MathF.Round(ImGui.GetCursorScreenPos().X) + 0.5f;
+        DrawBar(ImGui.GetWindowDrawList(), ImGui.GetCursorScreenPos().X, middle);
+        ImGui.Dummy(new Vector2(1f, ImGui.GetTextLineHeight()));
+        ImGui.SameLine(0, gap);
+    }
+
+    /// <summary>Le trait « | » lui-même, à l'abscisse <paramref name="x"/>, centré sur <paramref name="middle"/>.</summary>
+    internal static void DrawBar(ImDrawListPtr drawList, float x, float middle)
+    {
         var (min, max) = GlyphInk('E', ImGui.GetFontSize());
         var cap = max.Y > min.Y ? max.Y - min.Y : ImGui.GetTextLineHeight() * 0.6f;
         var half = MathF.Round(cap * 0.6f);
+        var px = MathF.Round(x) + 0.5f;
         var y = MathF.Round(middle);
-        ImGui.GetWindowDrawList().AddLine(new Vector2(x, y - half), new Vector2(x, y + half),
-                                          ImGui.GetColorU32(Dim with { W = 0.45f }), 1f);
-        ImGui.Dummy(new Vector2(1f, ImGui.GetTextLineHeight()));
-        ImGui.SameLine(0, gap);
+        drawList.AddLine(new Vector2(px, y - half), new Vector2(px, y + half), ImGui.GetColorU32(Dim with { W = 0.45f }), 1f);
     }
 
     // La colonne des icônes et des points : assez large pour la plus grande icône utilisée.
@@ -330,7 +335,7 @@ public static class Tip
     }
 
     /// <summary>Milieu des majuscules de la police active, depuis le haut de la ligne : le centre visuel du texte.</summary>
-    private static float CapMiddle()
+    internal static float CapMiddle()
     {
         var (min, max) = GlyphInk('E', ImGui.GetFontSize());
         return max.Y > min.Y ? (min.Y + max.Y) / 2f : ImGui.GetTextLineHeight() / 2f;
@@ -465,7 +470,12 @@ public static class Tip
     // de groupe ; sans titre, les lignes restent collées à gauche.
     private static bool menuHasSections;
     private static float MenuIconX => (menuHasSections ? 20f : 14f) * S;
-    private static float MenuTextX => (menuHasSections ? 36f : 30f) * S;
+    // Écart de part et d'autre du trait « | », comme dans les infobulles.
+    private static float MenuGap => MathF.Round(7f * S);
+
+    // Le trait suit la moitié droite de la plus large icône (dessinée à 0,8 de la police), le texte suit le trait.
+    private static float MenuBarX => MathF.Round(MenuIconX + ImGui.GetFontSize() * 0.4f + MenuGap);
+    private static float MenuTextX => MenuBarX + 1f + MenuGap;
 
     // Juste sous la séparation ou en haut du menu, un titre de groupe n'a pas besoin d'air en plus.
     private static bool menuJustSeparated;
@@ -522,6 +532,7 @@ public static class Tip
             dl.AddText(ImGui.GetFont(), drawSize, pos, ImGui.GetColorU32(iconColor), glyph);
         }
 
+        DrawBar(dl, min.X + MenuBarX, textMiddle);
         dl.AddText(textPos, ImGui.GetColorU32(main), label);
 
         var right = max.X - 10f * S;

@@ -454,6 +454,10 @@ public sealed class ChatInputBar
     // le canal actif surligné et coché, puis les derniers messages privés.
     private float ChannelRowHeight => MathF.Round(ImGui.GetTextLineHeight() + 10f * S);
 
+    // Début du nom d'un canal : après le point (ou l'icône), le trait « | » et un écart de 7 de chaque côté.
+    private static float ChannelBarX => MathF.Round(12f * S + ImGui.GetFontSize() * 0.375f + MathF.Round(7f * S));
+    private static float ChannelTextX => ChannelBarX + 1f + MathF.Round(7f * S);
+
     /// <summary>Le menu s'ouvre au-dessus de la pastille. S'il n'a pas la place (chat en haut de l'écran), il passe dessous.</summary>
     private void PlaceChannelMenu()
     {
@@ -495,7 +499,7 @@ public sealed class ChatInputBar
             nameW = MathF.Max(nameW, ImGui.CalcTextSize(person.Text).X);
             detailW = MathF.Max(detailW, ImGui.CalcTextSize(person.World).X);
         }
-        var rowW = MathF.Max(200f * S, 24f * S + nameW + 24f * S + detailW + 30f * S);
+        var rowW = MathF.Max(200f * S, ChannelTextX + nameW + 24f * S + detailW + 30f * S);
 
         for (var i = 0; i < channels.Count; i++)
         {
@@ -585,8 +589,11 @@ public sealed class ChatInputBar
             dl.AddCircleFilled(new Vector2(min.X + 12f * S, centerY), (active ? 4f : 3.5f) * S, Col(color with { W = 1f }));
         }
 
+        // Trait « | » entre le point (ou l'icône) et le nom, avec le même écart de chaque côté, comme dans les infobulles.
+        Tip.DrawBar(dl, min.X + ChannelBarX, textY + Tip.CapMiddle());
+
         // Nom du canal, dans sa couleur.
-        dl.AddText(new Vector2(min.X + 24f * S, textY), Col(color with { W = 1f }), name);
+        dl.AddText(new Vector2(min.X + ChannelTextX, textY), Col(color with { W = 1f }), name);
 
         // Coche du canal actif, tout à droite ; la commande juste avant.
         var right = max.X - 10f * S;
