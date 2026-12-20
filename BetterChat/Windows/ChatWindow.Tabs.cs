@@ -68,15 +68,12 @@ public sealed partial class ChatWindow
         DrawTabMenu();
     }
 
-    private float TabWidth(ChatFeed feed)
-    {
-        var width = ImGui.CalcTextSize(feed.Settings.Name).X + TabPadding * 2f * S;
-        var badge = BadgeText(feed);
-        if (badge != null)
-            width += BadgeWidth(badge) + BadgeGap * S;
-
-        return width;
-    }
+    /// <summary>
+    /// Largeur d'un onglet : son nom, plus la place de la plus grande pastille (« 9+ »), réservée d'avance. Un message
+    /// non lu n'élargit donc jamais l'onglet : ni lui ni ses voisins ne bougent quand une pastille apparaît.
+    /// </summary>
+    private float TabWidth(ChatFeed feed) =>
+        ImGui.CalcTextSize(feed.Settings.Name).X + TabPadding * 2f * S + BadgeWidth("9+") + BadgeGap * S;
 
     /// <summary>Le nombre de messages non lus. Une mention ou un message privé passe devant : il s'affiche en rouge.</summary>
     private static string? BadgeText(ChatFeed feed)
@@ -196,10 +193,11 @@ public sealed partial class ChatWindow
         }
 
         var badge = BadgeText(feed);
-        var badgeW = badge != null ? BadgeWidth(badge) : 0f;
         var textY = MathF.Floor(min.Y + (size.Y - ImGui.GetTextLineHeight()) / 2f);
         var textX = min.X + TabPadding * S;
-        var textEnd = max.X - TabPadding * S - (badge != null ? badgeW + BadgeGap * S : 0f);
+        // Le nom garde sa place ; la pastille s'écrit dans l'espace réservé à sa droite.
+        var reserved = BadgeWidth("9+") + BadgeGap * S;
+        var textEnd = max.X - TabPadding * S - reserved;
 
         // Un peu plus large que le texte, pour ne pas couper son contour.
         var outlineRoom = 2f * S;
