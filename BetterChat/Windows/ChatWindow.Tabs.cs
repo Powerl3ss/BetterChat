@@ -73,13 +73,13 @@ public sealed partial class ChatWindow
     /// non lu n'élargit donc jamais l'onglet : ni lui ni ses voisins ne bougent quand une pastille apparaît.
     /// </summary>
     private float TabWidth(ChatFeed feed) =>
-        ImGui.CalcTextSize(feed.Settings.Name).X + TabPadding * S + TabRightPadding;
+        ImGui.CalcTextSize(feed.Settings.Name).X + TabRightPadding * 2f;
 
     /// <summary>Taille du petit chiffre des messages non lus, en exposant dans le coin de l'onglet.</summary>
     private static float BadgeFontPx => MathF.Round(ImGui.GetFontSize() * 0.72f);
 
     /// <summary>
-    /// Marge droite de tous les onglets : la marge normale, juste assez élargie pour loger « 9+ » en petit dans le coin
+    /// Marge de chaque côté des onglets (la même à gauche et à droite, pour un nom centré) : la marge normale, juste assez élargie pour loger « 9+ » en petit dans le coin
     /// haut droit. Ainsi un message non lu ne change ni la largeur d'un onglet ni la place de ses voisins.
     /// </summary>
     private static float TabRightPadding
@@ -212,7 +212,8 @@ public sealed partial class ChatWindow
 
         var badge = BadgeText(feed);
         var textY = MathF.Floor(min.Y + (size.Y - ImGui.GetTextLineHeight()) / 2f);
-        var textX = min.X + TabPadding * S;
+        // Le nom au centre de la case, avec la même marge à gauche et à droite ; le chiffre se loge dans le coin.
+        var textX = MathF.Round(min.X + (size.X - ImGui.CalcTextSize(feed.Settings.Name).X) / 2f);
         var textEnd = max.X - TabRightPadding;
 
         // Un peu plus large que le texte, pour ne pas couper son contour.
