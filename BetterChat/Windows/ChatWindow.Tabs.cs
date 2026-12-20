@@ -89,7 +89,7 @@ public sealed partial class ChatWindow
             float width;
             using (Tip.Fonts.Push(false, BadgeFontPx))
                 width = ImGui.CalcTextSize("9+").X;
-            return MathF.Round(MathF.Max(TabPadding * S, width + 6f * S));
+            return MathF.Round(MathF.Max(TabPadding * 0.75f * S, width + 3f * S));
         }
     }
 
@@ -240,7 +240,7 @@ public sealed partial class ChatWindow
         using (Tip.Fonts.Push(false, BadgeFontPx))
         {
             var size = ImGui.CalcTextSize(text);
-            var pos = new Vector2(MathF.Round(right - 3f * S - size.X), MathF.Round(top + Tip.U(2f)));
+            var pos = new Vector2(MathF.Round(right - 2f * S - size.X), MathF.Round(top + Tip.U(2f)));
             if (inverted)
                 drawList.AddText(pos, Col(color), text);
             else
