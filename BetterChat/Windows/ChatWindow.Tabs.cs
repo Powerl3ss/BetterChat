@@ -226,23 +226,27 @@ public sealed partial class ChatWindow
         drawList.PopClipRect();
 
         if (badge != null)
-            DrawCornerBadge(badge, max.X, min.Y, feed.UnreadMentions > 0, active);
+        {
+            // Collé au nom, en exposant : « Général² ». Juste après la dernière lettre, en haut des majuscules.
+            var nameRight = textX + MessageList.TextInkBounds(feed.Settings.Name).Right;
+            var capTop = textY + Tip.GlyphInk('E', ImGui.GetFontSize()).Min.Y;
+            DrawSuperscriptBadge(badge, nameRight, capTop);
+        }
     }
 
     /// <summary>
-    /// Le nombre de messages non lus, en petit dans le coin haut droit de l'onglet, dans sa marge : en ambre, comme le
-    /// bouton « nouveau message », avec un contour sombre.
+    /// Le nombre de messages non lus, en petit et en exposant juste après le nom de l'onglet, dans sa marge droite :
+    /// en ambre, comme le bouton « nouveau message », avec un contour sombre qui le garde lisible sur l'onglet affiché.
     /// </summary>
-    private void DrawCornerBadge(string text, float right, float top, bool urgent, bool inverted)
+    private void DrawSuperscriptBadge(string text, float nameRight, float capTop)
     {
         var drawList = ImGui.GetWindowDrawList();
-        // Toujours l'ambre du bouton « nouveau message ». Le contour sombre le garde lisible, même sur l'onglet affiché.
-        _ = urgent;
-        _ = inverted;
         using (Tip.Fonts.Push(false, BadgeFontPx))
         {
-            var size = ImGui.CalcTextSize(text);
-            var pos = new Vector2(MathF.Round(right - 2f * S - size.X), MathF.Round(top + Tip.U(2f)));
+            // Le haut des chiffres un peu au-dessus du haut des majuscules du nom, comme un exposant.
+            var digitTop = Tip.GlyphInk('0', ImGui.GetFontSize()).Min.Y;
+            var left = nameRight + MathF.Max(1f, Tip.U(1.5f)) - MessageList.TextInkBounds(text).Left;
+            var pos = new Vector2(MathF.Round(left), MathF.Round(capTop - digitTop - Tip.U(2f)));
             DrawOutlinedText(drawList, pos, Tip.Amber, text);
         }
     }

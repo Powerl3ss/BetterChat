@@ -462,7 +462,7 @@ public static class Tip
     private static float MarkAxis => MathF.Round(ImGui.GetTextLineHeight() * 0.4f);
 
     /// <summary>Le dessin réel d'un caractère de la police active, écrit à la taille <paramref name="drawSize"/>.</summary>
-    private static unsafe (Vector2 Min, Vector2 Max) GlyphInk(char c, float drawSize)
+    internal static unsafe (Vector2 Min, Vector2 Max) GlyphInk(char c, float drawSize)
     {
         var font = ImGui.GetFont();
         var found = font.FindGlyph(c);
