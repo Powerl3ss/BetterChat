@@ -1383,7 +1383,7 @@ public sealed class MessageList
     }
 
     /// <summary>Bords réels du dessin d'un texte par rapport à sa position d'écriture, sans les vides aux extrémités.</summary>
-    private static unsafe (float Left, float Right) TextInkBounds(string text)
+    internal static unsafe (float Left, float Right) TextInkBounds(string text)
     {
         var width = ImGui.CalcTextSize(text).X;
         var font = ImGui.GetFont();

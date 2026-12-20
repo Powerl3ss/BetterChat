@@ -443,7 +443,10 @@ public sealed class ChatInputBar
     {
         var color = plugin.Colors.Of(channel);
         var maxLabel = 170f * S;
-        var labelW = MathF.Min(Measure(label), maxLabel);
+        // Centrage sur le dessin réel des lettres, pas sur leur case : la police laisse un vide après la dernière
+        // lettre, qui faisait paraître la marge droite plus grande que la gauche.
+        var (inkLeft, inkRight) = MessageList.TextInkBounds(label);
+        var labelW = MathF.Min(inkRight - inkLeft, maxLabel);
         var pad = EdgeMargin * S;
         var sq = MathF.Max(2f, MathF.Round(Tip.U(3f)));
         var gap = Tip.U(7f);
@@ -468,7 +471,7 @@ public sealed class ChatInputBar
         var sc = new Vector2(MathF.Round(min.X + pad + sq), MathF.Round(textY + Tip.CapMiddle()));
         drawList.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(color with { W = 1f }));
 
-        var textPos = new Vector2(min.X + pad + sq * 2f + gap, textY);
+        var textPos = new Vector2(MathF.Round(min.X + pad + sq * 2f + gap - inkLeft), textY);
         drawList.PushClipRect(min, min + new Vector2(size.X - pad / 2f, height), true);
         DrawOutlinedText(drawList, textPos, color, label);
         drawList.PopClipRect();
