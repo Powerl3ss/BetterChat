@@ -101,8 +101,8 @@ public sealed class DetachedTabWindow : Window
         {
             var size = ImGui.GetWindowSize();
             // Même en-tête et même saisie que le chat : des cases de la hauteur de l'en-tête des HUD, plus leur filet.
-            var headerH = CellHeight + 1f;
-            var inputH = CellHeight + 1f;
+            var headerH = Frame + CellHeight + 1f;
+            var inputH = CellHeight + 1f + Frame;
             var searchH = search.Update(inputH);
 
             // La recherche a pu être effacée en sortant l'onglet du chat : elle suit ce que montre la barre.
@@ -127,16 +127,16 @@ public sealed class DetachedTabWindow : Window
         var drawList = ImGui.GetWindowDrawList();
         var origin = ImGui.GetWindowPos();
         // Cases de droite, de droite à gauche : remettre dans le chat, verrou, recherche.
-        var buttonX = chat.HeaderCells(size.X, 0f,
+        var buttonX = chat.HeaderCells(size.X, Frame,
             ("##reattach", FontAwesomeIcon.SignInAlt, false, () => plugin.SetDetached(Tab, false)),
             ("##pin", FontAwesomeIcon.Thumbtack, Tab.Locked, () => { Tab.Locked = !Tab.Locked; Cfg.Save(); }),
             ("##search", FontAwesomeIcon.Search, search.IsOpen, search.Toggle));
         var cell = CellHeight;
-        Rule(size.X, cell);
+        Rule(size.X, Frame + cell);
 
         // Le nom de l'onglet, aligné sur les messages, en Inter normale comme les titres.
-        var textPos = origin + new Vector2(MessagesTextLeft, MathF.Floor((cell - ImGui.GetTextLineHeight()) / 2f));
-        drawList.PushClipRect(origin, origin + new Vector2(buttonX - 4f * S, cell), true);
+        var textPos = origin + new Vector2(MessagesTextLeft, Frame + MathF.Floor((cell - ImGui.GetTextLineHeight()) / 2f));
+        drawList.PushClipRect(origin, origin + new Vector2(buttonX - 4f * S, Frame + cell), true);
         using (Tip.Fonts.Push(true, ImGui.GetFontSize()))
             messages.DrawOutlinedText(drawList, textPos, TextMain, Tab.Name);
         drawList.PopClipRect();

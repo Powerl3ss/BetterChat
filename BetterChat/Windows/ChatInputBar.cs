@@ -157,15 +157,15 @@ public sealed class ChatInputBar
         var channel = typedChannel ?? plugin.Game.CurrentChannel;
         var label = ChannelText(channel, typedChannel != null);
 
-        ImGui.SetCursorPos(new Vector2(0f, rowTop));
-        var pillW = DrawChannelPill(channel, label, cell);
+        ImGui.SetCursorPos(new Vector2(Frame, rowTop));
+        var pillW = Frame + DrawChannelPill(channel, label, cell);
         DrawChannelMenu();
 
         var origin = ImGui.GetWindowPos();
         var drawList = ImGui.GetWindowDrawList();
         drawList.AddRectFilled(origin + new Vector2(pillW, rowTop), origin + new Vector2(pillW + 1f, rowTop + cell), Col(Tip.Rule));
 
-        var translateX = size.X - cell;
+        var translateX = size.X - Frame - cell;
         var pad = EdgeMargin * S;
         var inputX = pillW + 1f + pad;
         ImGui.SetCursorPos(new Vector2(inputX, MathF.Round(rowTop + (cell - ImGui.GetFrameHeight()) / 2f)));
@@ -258,7 +258,7 @@ public sealed class ChatInputBar
         // colonne du bouton d'autotraduction.
         var margin = EdgeMargin * S;
         var close = CellHeight;
-        var closeX = size.X - close;
+        var closeX = size.X - Frame - close;
         Rule(size.X, top);
         var origin = ImGui.GetWindowPos();
         ImGui.GetWindowDrawList().AddRectFilled(origin + new Vector2(closeX - 1f, top + 1f), origin + new Vector2(closeX, top + 1f + close), Col(Tip.Rule));

@@ -172,8 +172,9 @@ public sealed partial class ChatWindow : Window, IDisposable
             var size = ImGui.GetWindowSize();
             // La barre d'onglets est au moins assez haute pour ses boutons à icône.
             // En-tête et saisie : une rangée de cases de la même hauteur que l'en-tête des HUD, plus son filet.
-            var tabH = CellHeight + 1f;
-            var inputH = CellHeight + 1f;
+            // Le contour de la fenêtre (1 px) est compté : les cases commencent juste à l'intérieur.
+            var tabH = Frame + CellHeight + 1f;
+            var inputH = CellHeight + 1f + Frame;
             var searchH = search.Update(inputH);
 
             var tellsH = ConversationBarHeight();
@@ -291,6 +292,12 @@ public sealed partial class ChatWindow : Window, IDisposable
     internal static float CellHeight => MathF.Round(ImGui.GetTextLineHeight() + Tip.U(14f));
 
     /// <summary>
+    /// Épaisseur du contour de la fenêtre. Il occupe la première et la dernière ligne et colonne de pixels : les cases
+    /// se placent à l'intérieur, pour que chaque icône soit au centre exact de la case visible.
+    /// </summary>
+    internal const float Frame = 1f;
+
+    /// <summary>
     /// Une rangée de cases carrées collées au bord droit, de droite à gauche, séparées par des filets verticaux :
     /// exactement l'en-tête des HUD des autres plugins. Renvoie le bord gauche de la rangée.
     /// </summary>
@@ -299,7 +306,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         var cell = CellHeight;
         var drawList = ImGui.GetWindowDrawList();
         var origin = ImGui.GetWindowPos();
-        var x = width - cell;
+        var x = width - Frame - cell;
         foreach (var (id, icon, active, click) in cells)
         {
             ImGui.SetCursorPos(new Vector2(x, top));

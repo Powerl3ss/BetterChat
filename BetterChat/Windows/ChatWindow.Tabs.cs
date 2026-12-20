@@ -26,7 +26,7 @@ public sealed partial class ChatWindow
         var cell = CellHeight;
 
         // Cases de droite, de droite à gauche : réglages, masquer, verrou, recherche.
-        var available = HeaderCells(size.X, 0f,
+        var available = HeaderCells(size.X, Frame,
             ("##settings", FontAwesomeIcon.Cog, false, plugin.ToggleConfigUi),
             ("##hide", FontAwesomeIcon.EyeSlash, false, () => plugin.ChatCollapsed = true),
             ("##pin", FontAwesomeIcon.Thumbtack, Cfg.Locked, () => { Cfg.Locked = !Cfg.Locked; Cfg.Save(); }),
@@ -43,7 +43,7 @@ public sealed partial class ChatWindow
             total += widths[i];
         }
 
-        var x = 0f;
+        var x = Frame;
         var room = MathF.Max(available - x, 10f);
         var shrink = total > room ? room / total : 1f;
         var activeIndex = Math.Clamp(Cfg.ActiveTab, 0, count - 1);
@@ -56,14 +56,14 @@ public sealed partial class ChatWindow
                 continue;
 
             var width = MathF.Floor(widths[i] * shrink) - 1f;
-            DrawTab(i, new Vector2(x, 0f), new Vector2(width, cell), i == activeIndex);
+            DrawTab(i, new Vector2(x, Frame), new Vector2(width, cell), i == activeIndex);
             // Filet vertical à droite de chaque onglet.
-            drawList.AddRectFilled(origin + new Vector2(x + width, 0f), origin + new Vector2(x + width + 1f, cell), Col(Tip.Rule));
+            drawList.AddRectFilled(origin + new Vector2(x + width, Frame), origin + new Vector2(x + width + 1f, Frame + cell), Col(Tip.Rule));
             x += width + 1f;
         }
 
         // Filet sous tout l'en-tête.
-        Rule(size.X, cell);
+        Rule(size.X, Frame + cell);
 
         DrawTabMenu();
     }

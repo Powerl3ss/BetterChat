@@ -79,7 +79,7 @@ public sealed class SearchBar
         // un filet dessous.
         var margin = EdgeMargin * S;
         var cell = CellHeight;
-        var closeX = size.X - cell;
+        var closeX = size.X - Frame - cell;
 
         ImGui.SetCursorPos(new Vector2(margin, MathF.Round(top + (cell - ImGui.GetFrameHeight()) / 2f)));
         ImGui.SetNextItemWidth(closeX - 1f - margin * 2f);
