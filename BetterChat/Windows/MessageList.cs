@@ -43,6 +43,7 @@ public sealed class MessageList
         public List<ChatSpan> Spans = new();
         public LaidOutText Text = LaidOutText.Empty;
         public int IconSpan = -1;
+        public bool ShowsTime = true;
     }
 
     // Largeur de chaque mot, gardée entre deux mises en page : un redimensionnement reste fluide.
@@ -54,6 +55,9 @@ public sealed class MessageList
 
     private readonly LineStack stack = new();
     private readonly List<bool> headers = new();
+    // L'heure ne s'écrit que sur le premier message de chaque minute ; ceux-ci la taisent.
+    private readonly List<bool> times = new();
+    private readonly HashSet<ChatLine> silentTimes = new(ReferenceEqualityComparer.Instance);
     private readonly List<LineSeparators> separators = new();
     private readonly List<float> topGaps = new();
     private ChatFeed? stackFeed;
@@ -207,6 +211,8 @@ public sealed class MessageList
             layoutKey = key;
             stack.Clear();
             headers.Clear();
+            times.Clear();
+            silentTimes.Clear();
             separators.Clear();
             topGaps.Clear();
             ClearSelection();
@@ -228,12 +234,20 @@ public sealed class MessageList
             var followsSameAuthor = ChatGrouping.HasAuthorHeader(lines[i]) && !marks.Any && !ChatGrouping.StartsGroup(previous, lines[i]);
             var gap = i > 0 && !followsSameAuthor ? MathF.Round(Cfg.MessageSpacing * S) : 0f;
 
+            // L'heure une seule fois par minute : sur le premier message de la minute, ou après un changement de jour.
+            var showsTime = previous == null || marks.Day != null || MinuteOf(previous) != MinuteOf(lines[i]);
+            if (!showsTime)
+                silentTimes.Add(lines[i]);
+
             headers.Add(header);
+            times.Add(showsTime);
             separators.Add(marks);
             topGaps.Add(gap);
             stack.Add(LineHeightOf(lines[i], header) + gap + SeparatorsHeight(marks));
         }
     }
+
+    private static long MinuteOf(ChatLine line) => line.TimeUtc.Ticks / TimeSpan.TicksPerMinute;
 
     private float SeparatorsHeight(LineSeparators marks) => marks.Day != null ? SeparatorHeight : 0f;
 
@@ -245,10 +259,11 @@ public sealed class MessageList
 
     private LineLayout LayoutOf(ChatLine line)
     {
-        if (layouts.TryGetValue(line, out var cached) && cached.Key == layoutKey)
+        var showsTime = !silentTimes.Contains(line);
+        if (layouts.TryGetValue(line, out var cached) && cached.Key == layoutKey && cached.ShowsTime == showsTime)
             return cached;
 
-        var layout = new LineLayout { Key = layoutKey };
+        var layout = new LineLayout { Key = layoutKey, ShowsTime = showsTime };
         layout.Spans = DisplaySpans(line, layout);
         layout.Text = TextLayout.Wrap(layout.Spans, textWidth - timeColumn, Measure, 0f, Cfg.Style == ChatStyle.Compact ? 12f * S : 0f);
         layouts.AddOrUpdate(line, layout);
@@ -264,7 +279,13 @@ public sealed class MessageList
 
         var spans = new List<ChatSpan>(line.Body.Count + line.Sender.Count + 3);
         if (Cfg.ShowTimestamps && Cfg.Style == ChatStyle.Compact)
-            spans.Add(new ChatSpan(line.TimeUtc.ToLocalTime().ToString("HH:mm") + " ", DimRgba));
+        {
+            var time = line.TimeUtc.ToLocalTime().ToString("HH:mm") + " ";
+            // Même minute que le message d'avant : des espaces à la place de l'heure, pour que les textes restent alignés.
+            if (!layout.ShowsTime)
+                time = new string(' ', (int)MathF.Ceiling(Measure(time) / MathF.Max(Measure(" "), 1f)));
+            spans.Add(new ChatSpan(time, DimRgba));
+        }
 
         if (Cfg.ShowChannelTags && Cfg.Style == ChatStyle.Compact)
             spans.Add(new ChatSpan($"[{ChatKinds.Info(line.Kind).Tag}] "));
@@ -377,8 +398,9 @@ public sealed class MessageList
         var left = origin.X + textLeft;
         var textX = left + timeColumn;
 
-        // L'heure en face de la première ligne. Un message qui suit le précédent du même auteur n'en répète pas.
-        if (timeColumn > 0f && (header || !ChatGrouping.HasAuthorHeader(line)))
+        // L'heure en face de la première ligne, une seule fois par minute. Les messages suivants de la même minute
+        // la taisent, mais la montrent au survol.
+        if (timeColumn > 0f && (times[index] || hovered))
         {
             DrawOutlinedText(drawList, new Vector2(left, y), Cfg.SecondaryColor, line.TimeUtc.ToLocalTime().ToString("HH:mm"));
         }
