@@ -13,38 +13,32 @@ public sealed partial class ConfigWindow
 {
     // ------------------------------------------------------------------ Palette
 
-    private static readonly Vector4 WindowBg = new(0.071f, 0.078f, 0.106f, 0.97f);
-    private static readonly Vector4 CardBg = new(0.110f, 0.118f, 0.153f, 1f);
-    private static readonly Vector4 CardBgHover = new(0.205f, 0.213f, 0.265f, 1f);
-    private static readonly Vector4 InputBg = new(0.157f, 0.165f, 0.212f, 1f);
-    private static readonly Vector4 InputBgHover = new(0.205f, 0.213f, 0.265f, 1f);
-    private static readonly Vector4 Line = new(1f, 1f, 1f, 0.075f);
-    private static readonly Vector4 HoverOverlay = new(1f, 1f, 1f, 0.05f);
-    private static readonly Vector4 TextMain = new(0.93f, 0.94f, 0.97f, 1f);
-    private static readonly Vector4 TextDim = new(0.60f, 0.63f, 0.71f, 1f);
-    private static readonly Vector4 TextFaint = new(0.52f, 0.55f, 0.63f, 1f);
-    private static readonly Vector4 White = new(1f, 1f, 1f, 1f);
-    private static readonly Vector4 Success = new(0.38f, 0.85f, 0.56f, 1f);
-    private static readonly Vector4 Danger = new(1f, 0.47f, 0.47f, 1f);
+    // Palette commune (voir Tip) : carbone, clair, gris, filets ; l'ambre pour ce qui alerte.
+    private static readonly Vector4 WindowBg = Tip.Carbon with { W = 0.97f };
+    private static readonly Vector4 CardBg = new(0.086f, 0.082f, 0.098f, 1f);
+    private static readonly Vector4 CardBgHover = new(0.150f, 0.148f, 0.160f, 1f);
+    private static readonly Vector4 InputBg = new(0.118f, 0.114f, 0.130f, 1f);
+    private static readonly Vector4 InputBgHover = new(0.150f, 0.148f, 0.160f, 1f);
+    private static readonly Vector4 Line = Tip.Mist with { W = 0.12f };
+    private static readonly Vector4 HoverOverlay = Tip.Mist with { W = 0.06f };
+    private static readonly Vector4 TextMain = Tip.Mist;
+    private static readonly Vector4 TextDim = Tip.Graphite;
+    private static readonly Vector4 TextFaint = Tip.Graphite with { W = 0.75f };
+    private static readonly Vector4 White = Tip.Mist;
+    private static readonly Vector4 Success = Tip.Graphite;
+    private static readonly Vector4 Danger = Tip.Amber;
 
-    private Vector4 Accent => Cfg.AccentColor with { W = 1f };
-    private Vector4 AccentSoft => Cfg.AccentColor with { W = 0.20f };
-    private Vector4 AccentBorder => Cfg.AccentColor with { W = 0.60f };
+    // Plus de couleur d'accent : l'inversion claire marque ce qui est choisi.
+    private static Vector4 Accent => Tip.Mist;
+    private static Vector4 AccentSoft => Tip.Mist with { W = 0.12f };
+    private static Vector4 AccentBorder => Tip.Mist with { W = 0.60f };
 
-    private static readonly Vector4 DarkInk = new(0.07f, 0.06f, 0.10f, 1f);
+    private static readonly Vector4 DarkInk = Tip.Carbon;
 
-    /// <summary>Couleur du texte posé sur la couleur d'accent : sombre si l'accent est clair (blanc...), blanc sinon.</summary>
-    private Vector4 OnAccent
-    {
-        get
-        {
-            var a = Accent;
-            var luminance = 0.2126f * a.X + 0.7152f * a.Y + 0.0722f * a.Z;
-            return luminance > 0.6f ? DarkInk : White;
-        }
-    }
+    /// <summary>Couleur du texte posé sur la couleur d'accent (claire) : sombre.</summary>
+    private static Vector4 OnAccent => DarkInk;
 
-    private static float PanelRounding => 7f * S;
+    private static float PanelRounding => 0f;
     private static float PanelGap => 14f * S;
 
     private static float S => ImGuiHelpers.GlobalScale;
@@ -210,9 +204,9 @@ public sealed partial class ConfigWindow
     private void SectionTitle(string title, string? right = null, Vector4? tint = null)
     {
         ImGui.Spacing();
-        var label = title.ToUpperInvariant();
+        var label = title.ToLowerInvariant();
         var start = ImGui.GetCursorPosX();
-        ImGui.TextColored(White, label);
+        ImGui.TextColored(TextDim, label);
         if (!string.IsNullOrEmpty(right))
         {
             float room = pageWidth - TextWidth(label) - 16f * S;
@@ -224,7 +218,7 @@ public sealed partial class ConfigWindow
             ImGui.PopTextWrapPos();
         }
         var p = ImGui.GetCursorScreenPos();
-        ImGui.GetWindowDrawList().AddLine(p, p + new Vector2(pageWidth, 0), Col(Line));
+        ImGui.GetWindowDrawList().AddRectFilled(p, p + new Vector2(pageWidth, 1f), Col(Tip.Rule));
         ImGui.Dummy(new Vector2(pageWidth, 1));
     }
 
@@ -236,7 +230,7 @@ public sealed partial class ConfigWindow
         var size = ChipSize(text);
         var min = ImGui.GetCursorScreenPos();
         var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(min, min + size, Col(InputBg), size.Y / 2f);
+        drawList.AddRect(min, min + size, Col(Line), 0f, ImDrawFlags.None, 1f);
         drawList.AddText(min + new Vector2(12f * S, MathF.Round((size.Y - ImGui.GetTextLineHeight()) / 2f)), Col(color ?? TextMain), text);
         ImGui.Dummy(size);
     }
@@ -403,7 +397,10 @@ public sealed partial class ConfigWindow
 
     // ------------------------------------------------------------------ Contrôles
 
-    /// <summary>Interrupteur arrondi (remplace la case à cocher).</summary>
+    /// <summary>
+    /// Interrupteur à angles droits (remplace la case à cocher) : éteint, un cadre et un carré gris à gauche ; allumé,
+    /// plein clair avec un carré sombre à droite.
+    /// </summary>
     private bool Switch(string id, ref bool value)
     {
         var size = SwitchSize;
@@ -414,18 +411,20 @@ public sealed partial class ConfigWindow
             value = !value;
 
         var hovered = ImGui.IsItemHovered();
-        var trackH = SwitchTrackH;
-        var trackMin = new Vector2(min.X, min.Y + (size.Y - trackH) / 2f);
+        var trackH = MathF.Round(ImGui.GetTextLineHeight() * 0.62f);
+        var trackMin = new Vector2(min.X, MathF.Round(min.Y + (size.Y - trackH) / 2f));
         var trackMax = trackMin + new Vector2(size.X, trackH);
-        var off = hovered ? new Vector4(0.29f, 0.30f, 0.36f, 1f) : new Vector4(0.23f, 0.24f, 0.29f, 1f);
-
-        // Le bouton rond glisse et la couleur se fond d'un état à l'autre.
-        var t = Animate(key, value ? 1f : 0f, 20f);
+        var t = Animate(key, value ? 1f : 0f, 22f);
         var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(trackMin, trackMax, Col(Vector4.Lerp(off, White, t)), trackH / 2f);
-        var radius = trackH / 2f - 2.5f * S;
-        var knobX = trackMin.X + trackH / 2f + (size.X - trackH) * t;
-        drawList.AddCircleFilled(new Vector2(knobX, (trackMin.Y + trackMax.Y) / 2f), radius, Col(Vector4.Lerp(White, DarkInk, t)));
+        var inset = MathF.Max(2f, MathF.Round(2f * S));
+        var knob = trackH - inset * 2f;
+        if (t > 0.001f)
+            drawList.AddRectFilled(trackMin, trackMax, Col(Tip.Mist with { W = t }));
+        var frame = hovered ? Tip.Mist with { W = 0.75f } : Tip.Graphite with { W = 0.6f };
+        drawList.AddRect(trackMin, trackMax, Col(Vector4.Lerp(frame, Tip.Mist, t)), 0f, ImDrawFlags.None, 1f);
+        var knobX = MathF.Round(trackMin.X + inset + (size.X - inset * 2f - knob) * t);
+        drawList.AddRectFilled(new Vector2(knobX, trackMin.Y + inset), new Vector2(knobX + knob, trackMin.Y + inset + knob),
+                               Col(Vector4.Lerp(frame, Tip.Carbon, t)));
         return clicked;
     }
 
@@ -441,16 +440,18 @@ public sealed partial class ConfigWindow
 
         if (primary)
         {
-            var bg = held ? TextDim : hovered ? TextMain : White;
-            drawList.AddRectFilled(min, max, Col(bg), size.Y / 2f);
+            var tone = danger ? Danger : White;
+            drawList.AddRectFilled(min, max, Col(tone with { W = held ? 0.80f : hovered ? 0.90f : 1f }));
             DrawIconLabel(icon, label, min, max, DarkInk);
         }
         else
         {
-            // Pilule discrète, comme les étiquettes.
-            var rounding = (max.Y - min.Y) / 2f;
-            drawList.AddRectFilled(min, max, Col(held ? AccentSoft : hovered ? InputBgHover : InputBg), rounding);
-            DrawIconLabel(icon, label, min, max, hovered && danger ? Danger : TextMain);
+            // Bouton discret : un filet, un léger voile au survol.
+            var tone = danger ? Danger : Tip.Mist;
+            if (hovered || held)
+                drawList.AddRectFilled(min, max, Col(tone with { W = held ? 0.16f : 0.08f }));
+            drawList.AddRect(min, max, Col(hovered ? tone with { W = 0.7f } : Line), 0f, ImDrawFlags.None, 1f);
+            DrawIconLabel(icon, label, min, max, danger ? Danger : TextMain);
         }
 
         return clicked;
@@ -466,12 +467,12 @@ public sealed partial class ConfigWindow
         var drawList = ImGui.GetWindowDrawList();
 
         if (active)
-            drawList.AddCircleFilled(min + size / 2f, size.X / 2f, Col(AccentSoft), 32);
+            drawList.AddRectFilled(min, min + size, Col(Tip.Mist));
         else if (hovered)
-            drawList.AddCircleFilled(min + size / 2f, size.X / 2f, Col(InputBg), 32);
+            drawList.AddRectFilled(min, min + size, Col(HoverOverlay));
 
         var color = disabled ? TextDim with { W = 0.30f }
-            : active ? Accent
+            : active ? DarkInk
             : hovered ? hoverColor ?? TextMain
             : TextDim;
         DrawIconCentered(icon, min, min + size, color);
@@ -489,10 +490,10 @@ public sealed partial class ConfigWindow
         var drawList = ImGui.GetWindowDrawList();
 
         // Le fond clair glisse vers le choix actif.
-        var outer = 8f * S;
-        var inner = 6f * S;
+        var outer = 0f;
+        var inner = 0f;
         drawList.AddRectFilled(start, start + new Vector2(w, h), Col(CardBg), outer);
-        drawList.AddRect(start, start + new Vector2(w, h), Col(Line), outer);
+        drawList.AddRect(start, start + new Vector2(w, h), Col(Line), outer, ImDrawFlags.None, 1f);
 
         var segmentW = (w - inset * 2) / items.Count;
         var slide = Animate(ImGui.GetID(id), selected, 18f);
@@ -538,10 +539,13 @@ public sealed partial class ConfigWindow
         var max = min + new Vector2(w, h);
         var drawList = ImGui.GetWindowDrawList();
 
-        drawList.AddRectFilled(min, max, Col(color with { W = 0.14f }), h / 2f);
-        drawList.AddRect(min, max, Col(color with { W = 0.45f }), h / 2f);
+        drawList.AddRect(min, max, Col(color with { W = 0.55f }), 0f, ImDrawFlags.None, 1f);
         if (dot)
-            drawList.AddCircleFilled(new Vector2(min.X + padX + 3f * S, min.Y + h / 2f), 3f * S, Col(color));
+        {
+            var c = new Vector2(MathF.Round(min.X + padX + 3f * S), MathF.Round(min.Y + h / 2f));
+            var r = MathF.Round(3f * S);
+            drawList.AddRectFilled(c - new Vector2(r), c + new Vector2(r), Col(color));
+        }
         drawList.AddText(new Vector2(min.X + padX + dotW, min.Y + 2.5f * S), Col(color), text);
 
         ImGui.Dummy(new Vector2(w, centerInFrame ? FrameH : h));

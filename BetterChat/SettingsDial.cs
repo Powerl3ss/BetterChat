@@ -172,8 +172,15 @@ internal sealed class SettingsDial : IDisposable
 
     private static Vector2 Unit(float angle) => new(MathF.Cos(angle), MathF.Sin(angle));
     private static uint Ink(Vector4 color) => ImGui.GetColorU32(color);
+
     private static uint White(float a) => Ink(new Vector4(1, 1, 1, a));
     private static uint Shadow(float a) => Ink(new Vector4(0, 0, 0, a));
+
+    // Palette commune (voir Tip) : carbone, clair, gris, filets.
+    private static readonly Vector4 Carbon = new(0.059f, 0.055f, 0.071f, 1f);
+    private static readonly Vector4 Mist = new(0.965f, 0.973f, 0.969f, 1f);
+    private static readonly Vector4 Graphite = new(0.698f, 0.698f, 0.698f, 1f);
+    private static readonly Vector4 Rule = Mist with { W = 0.18f };
 
     // Dessin à la résolution de l'écran, sans rééchantillonnage de la police d'icônes.
     // Les coordonnées suivent une grille de 24 unités. Le centre reste calé sur les pixels.
@@ -399,7 +406,8 @@ internal sealed class SettingsDial : IDisposable
         for (int i = 0; i < entries.Length; i++)
             hover[i] += ((i == over && !dragging ? 1f : 0f) - hover[i]) * blend;
         hubHeat += ((hub ? 1f : 0f) - hubHeat) * blend;
-        var tint = Vector4.Lerp(new Vector4(.81f,.84f,.90f,1), accent, .32f);
+        // Plus de couleur d'accent : le clair marque ce qui est choisi, le gris le reste.
+        var tint = Mist;
         DrawWheel(c, radius, rotation, opened ? current : -1,
                   tint, s, dragging ? -1 : over, hub);
         if (!opened) return true;
@@ -414,10 +422,19 @@ internal sealed class SettingsDial : IDisposable
             var dl = ImGui.GetWindowDrawList();
             var a = c + new Vector2(direction * radius, 0);
             var mid = (a.X + edge.X) * .5f;
+            // Liaison en traits droits, comme sur un schéma technique : horizontale, verticale, horizontale.
             dl.PushClipRect(view.WorkPos, view.WorkPos + view.WorkSize, false);
-            dl.AddBezierCubic(a, new Vector2(mid,a.Y), new Vector2(mid,edge.Y), edge,
-                              Ink(tint with { W = .82f * reveal }), 1.45f * s, 24);
-            dl.AddCircleFilled(a, 2.4f * s, Ink(tint), 16);
+            var link = Ink(Rule with { W = .5f * reveal });
+            var ax = MathF.Round(a.X) + .5f;
+            var ay = MathF.Round(a.Y) + .5f;
+            var mx = MathF.Round(mid) + .5f;
+            var ey = MathF.Round(edge.Y) + .5f;
+            dl.AddLine(new Vector2(ax, ay), new Vector2(mx, ay), link, 1f);
+            dl.AddLine(new Vector2(mx, ay), new Vector2(mx, ey), link, 1f);
+            dl.AddLine(new Vector2(mx, ey), new Vector2(MathF.Round(edge.X), ey), link, 1f);
+            var dot = MathF.Round(2f * s);
+            dl.AddRectFilled(new Vector2(MathF.Round(a.X) - dot, MathF.Round(a.Y) - dot),
+                             new Vector2(MathF.Round(a.X) + dot + 1f, MathF.Round(a.Y) + dot + 1f), Ink(Mist with { W = reveal }));
             dl.PopClipRect();
         }
         ImGui.SetNextWindowPos(panel, ImGuiCond.Always);
@@ -440,11 +457,17 @@ internal sealed class SettingsDial : IDisposable
             var list = ImGui.GetWindowDrawList();
             float header = 52f * s;
             var line = origin + new Vector2(16f * s, header);
-            list.AddLine(line, line + new Vector2(actual.X - 32f * s, 0), White(.13f), s);
-            Glyph(entries[current].Icon, origin + new Vector2(27, 26) * s, HeaderGlyph * s, tint);
-            var text = name + "   /   " + entries[current].Label;
-            list.AddText(origin + new Vector2(48f * s, (header - ImGui.GetTextLineHeight()) * .5f), White(.96f), text);
-            ImGui.SetCursorPos(new Vector2(actual.X - 44f * s, 10f * s));
+            // Filet sur toute la largeur sous l'en-tête.
+            list.AddRectFilled(new Vector2(origin.X, line.Y), new Vector2(origin.X + actual.X, line.Y + 1f), Ink(Rule));
+            // L'icône, le titre et la croix partagent un axe : le centre visuel des majuscules du titre.
+            float textTop = MathF.Round((header - ImGui.GetTextLineHeight()) * .5f);
+            var caps = Bounds("E");
+            float axis = MathF.Round(textTop + (caps.Y + caps.W) * .5f);
+            Glyph(entries[current].Icon, origin + new Vector2(27f * s, axis), HeaderGlyph * s, Graphite);
+            list.AddText(origin + new Vector2(MathF.Round(48f * s), textTop), Ink(Graphite), name.ToLowerInvariant() + "  /");
+            var crumb = ImGui.CalcTextSize(name.ToLowerInvariant() + "  /  ").X;
+            list.AddText(origin + new Vector2(MathF.Round(48f * s + crumb), textTop), Ink(Mist), entries[current].Label);
+            ImGui.SetCursorPos(new Vector2(actual.X - 44f * s, axis - 16f * s));
             if (ImGui.InvisibleButton("##back", new Vector2(32f * s)))
             {
                 opened = false;
@@ -452,9 +475,9 @@ internal sealed class SettingsDial : IDisposable
                 return true;
             }
             bool back = ImGui.IsItemHovered();
-            if (back) ImGui.SetTooltip("Revenir à la roue");
-            Glyph(FontAwesomeIcon.Times, origin + new Vector2(actual.X - 28f * s, 26f * s), HeaderGlyph * s,
-                  back ? Vector4.One : tint);
+            if (back) BetterChat.Windows.Tip.Show("Revenir à la roue");
+            Glyph(FontAwesomeIcon.Times, origin + new Vector2(actual.X - 28f * s, axis), HeaderGlyph * s,
+                  back ? Mist : Graphite);
             ImGui.SetCursorPos(new Vector2(0, header + 6f * s));
             using var child = ImRaii.Child("##page", new Vector2(actual.X, Math.Max(1f, actual.Y - header - 12f * s)), false);
             if (child.Success)
@@ -473,7 +496,7 @@ internal sealed class SettingsDial : IDisposable
     private const float Inner = .60f;
     private const float Outer = .98f;
     private const float Gutter = .011f;
-    private const float Corner = .066f;
+    private const float Corner = 0f; // angles vifs
 
     // Même profil pour le dessin et la souris : l'espace entre deux touches n'est pas cliquable.
     private static bool Contains(float distance, float offset, float half)
@@ -490,60 +513,41 @@ internal sealed class SettingsDial : IDisposable
     private static void Segment(ImDrawListPtr dl, Vector2 center, float radius, float mid, float step,
                                 float heat, bool active, Vector4 tint, float s)
     {
-        const int round = 7;
-        int arc = step > 1f ? 32 : 18;
-        int last = arc + 2 * round;
-        Span<Vector2> outer = stackalloc Vector2[last + 1];
-        Span<Vector2> inner = stackalloc Vector2[last + 1];
+        // Secteur d'anneau à angles vifs : un arc extérieur, un arc intérieur, et deux bords parallèles au rayon,
+        // décalés du même écart des deux côtés. Aucun point en double : le contour lissé n'a ni pointe ni cran.
+        int arc = Math.Max(12, (int)MathF.Ceiling(step * radius / (4f * s)));
+        Span<Vector2> outer = stackalloc Vector2[arc + 1];
+        Span<Vector2> inner = stackalloc Vector2[arc + 1];
         float start = mid - step * .5f;
-        float end = mid + step * .5f;
         float outside = Outer * radius;
         float inside = Inner * radius;
-        float corner = Corner * radius;
         float gap = Gutter * radius;
-        float da = MathF.Asin((gap + corner) / outside);
-        float db = MathF.Asin((gap + corner) / inside);
+        float da = MathF.Asin(gap / outside);
+        float db = MathF.Asin(gap / inside);
         for (int j = 0; j <= arc; j++)
         {
             float t = (float)j / arc;
-            outer[round + j] = center + Unit(start + da + t * (step - 2*da)) * outside;
-            inner[round + j] = center + Unit(start + db + t * (step - 2*db)) * inside;
-        }
-        for (int j = 0; j < round; j++)
-        {
-            float a = j * MathF.PI / (2 * round);
-            float cut = corner * (1 - MathF.Sin(a));
-            float offset = gap + corner * (1 - MathF.Cos(a));
-            float ro = outside - cut;
-            float ri = inside + cut;
-            float ao = MathF.Asin(offset / ro);
-            float ai = MathF.Asin(offset / ri);
-            outer[j] = center + Unit(start + ao) * ro;
-            outer[last-j] = center + Unit(end - ao) * ro;
-            inner[j] = center + Unit(start + ai) * ri;
-            inner[last-j] = center + Unit(end - ai) * ri;
+            outer[j] = center + Unit(start + da + t * (step - 2 * da)) * outside;
+            inner[j] = center + Unit(start + db + t * (step - 2 * db)) * inside;
         }
 
-        var baseColor = new Vector4(.193f, .198f, .222f, .985f);
-        var fill = Vector4.Lerp(baseColor, tint, (active ? .24f : 0f) + heat * .13f);
+        // À plat et opaque : carbone au repos, un peu plus clair au survol, plein clair quand la rubrique est ouverte.
+        var fill = active ? Mist : Vector4.Lerp(Carbon, new Vector4(.16f, .16f, .17f, 1f), heat);
+        var color = Ink(fill);
         var saved = dl.Flags;
         try
         {
-            // Le lissage est appliqué au contour, jamais aux jointures internes du ruban.
+            // Remplissage sans lissage (les jointures internes du ruban resteraient visibles)…
             dl.Flags &= ~ImDrawListFlags.AntiAliasedFill;
-            for (int j = 0; j < last; j++)
-            {
-                float light = .029f * (1 - (outer[j].Y - center.Y) / outside);
-                dl.AddQuadFilled(outer[j], outer[j+1], inner[j+1], inner[j],
-                                 Ink(Vector4.Lerp(fill, Vector4.One, light)));
-            }
+            for (int j = 0; j < arc; j++)
+                dl.AddQuadFilled(outer[j], outer[j + 1], inner[j + 1], inner[j], color);
         }
         finally { dl.Flags = saved; }
 
-        for (int j = 0; j <= last; j++) dl.PathLineTo(outer[j]);
-        for (int j = last; j >= 0; j--) dl.PathLineTo(inner[j]);
-        var rim = Vector4.Lerp(fill, tint, active ? .76f : .07f + heat * .18f);
-        dl.PathStroke(Ink(rim), ImDrawFlags.Closed, MathF.Max(1f, 1.15f * s));
+        // …puis le contour lissé, de la couleur du remplissage : les bords sont nets, sans marches d'escalier.
+        for (int j = 0; j <= arc; j++) dl.PathLineTo(outer[j]);
+        for (int j = arc; j >= 0; j--) dl.PathLineTo(inner[j]);
+        dl.PathStroke(color, ImDrawFlags.Closed, 1f);
     }
 
     private void DrawWheel(Vector2 c, float r, float angle, int selected, Vector4 tint, float s, int over, bool hub)
@@ -555,7 +559,7 @@ internal sealed class SettingsDial : IDisposable
             var mid = angle + step * i;
             Segment(dl, c, r, mid, step, hover[i], i == selected, tint, s);
             Glyph(entries[i].Icon, c + Unit(mid) * r * .79f, r * .167f,
-                i == selected ? Vector4.One : Vector4.Lerp(new Vector4(.80f,.81f,.85f,1), Vector4.One, hover[i]));
+                i == selected ? Carbon : Vector4.Lerp(Graphite, Mist, hover[i]));
         }
 
         var cap = r * (.465f + .013f * hubHeat);

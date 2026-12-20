@@ -136,7 +136,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         // Infobulles : même style dans les trois plugins, avec la couleur d'accent choisie.
-        BetterChat.Windows.Tip.AccentProvider = () => Configuration.AccentColor;
+        BetterChat.Windows.Tip.Fonts.Init(PluginInterface.UiBuilder.FontAtlas);
         if (Configuration.Tabs.Count == 0)
             Configuration.Tabs = ChatTabPresets.Default();
 
@@ -191,6 +191,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Dispose()
     {
+        BetterChat.Windows.Tip.Fonts.Dispose();
         Framework.Update -= OnFrameworkUpdate;
         ChatGui.ChatMessageUnhandled -= OnChatMessage;
         PluginInterface.UiBuilder.Draw -= DrawUi;

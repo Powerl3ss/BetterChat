@@ -1,73 +1,179 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
+using System.Reflection;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.GameFonts;
+using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
 namespace BetterChat.Windows;
 
 /// <summary>
-/// Infobulles au style commun à DailyToDo, DPSmeter et BetterChat : fond sombre arrondi,
-/// fin contour de la couleur d'accent, titre en couleur d'accent, lignes avec icône,
-/// aide des clics plus discrète en bas. Une infobulle de survol n'a jamais de barre de séparation.
-/// Un menu qui s'ouvre au clic en a une seule, entre son titre et le reste, s'il a un titre.
+/// Infobulles et menus communs à tous les plugins, dans le style « catalogue industriel » : fond carbone, angles droits,
+/// filets d'un pixel, texte Inter fin, une seule couleur (l'ambre) réservée à ce qui demande une action. Infobulles et
+/// menus ont la même anatomie : un titre, un filet, puis des lignes séparées par des filets plus légers, chacune avec
+/// une icône grise, un trait « | » et le texte. Dans un menu, la ligne survolée s'inverse (fond clair, texte sombre).
+/// Toutes les mesures suivent la taille du texte affiché.
 /// </summary>
 public static class Tip
 {
-    /// <summary>Couleur d'accent du plugin (réglée au démarrage du plugin).</summary>
-    public static Func<Vector4> AccentProvider { get; set; } = () => new Vector4(0.30f, 0.65f, 1.00f, 1.00f);
+    // ------------------------------------------------------------------ Palette
 
-    public static Vector4 Accent => AccentProvider() with { W = 1f };
+    /// <summary>Fond des infobulles, des menus et du HUD : un presque-noir à peine violacé.</summary>
+    public static readonly Vector4 Carbon = new(0.059f, 0.055f, 0.071f, 1f);
 
-    public static readonly Vector4 Text = new(0.92f, 0.94f, 0.97f, 1f);
-    public static readonly Vector4 Dim = new(0.60f, 0.65f, 0.73f, 1f);
-    public static readonly Vector4 Good = new(0.45f, 0.86f, 0.56f, 1f);
-    public static readonly Vector4 Warn = new(1.00f, 0.76f, 0.36f, 1f);
-    public static readonly Vector4 Bad = new(1.00f, 0.45f, 0.45f, 1f);
-    /// <summary>Fond des infobulles et des menus.</summary>
-    public static readonly Vector4 Background = new(0.07f, 0.09f, 0.13f, 0.97f);
+    /// <summary>Texte principal, et fond des éléments actifs (inversés).</summary>
+    public static readonly Vector4 Mist = new(0.965f, 0.973f, 0.969f, 1f);
 
-    // Infobulles et menus compacts pour un rendu plus moderne. Le texte garde sa taille :
-    // la police du jeu n'est nette qu'à ses tailles d'origine, la réduire la rendrait floue.
-    // Les marges sont arrondies au pixel près pour que le texte tombe toujours sur des pixels entiers.
+    /// <summary>Texte secondaire, icônes au repos.</summary>
+    public static readonly Vector4 Graphite = new(0.698f, 0.698f, 0.698f, 1f);
 
-    /// <summary>Marge intérieure de l'infobulle (à l'échelle de l'interface).</summary>
-    public static Vector2 Padding => new(Px(10f), Px(7f));
+    /// <summary>La seule couleur : ce qui attend une action, ou ce qui est risqué.</summary>
+    public static readonly Vector4 Amber = new(0.941f, 0.659f, 0f, 1f);
 
-    /// <summary>Espacement entre les lignes de l'infobulle (à l'échelle de l'interface).</summary>
-    public static Vector2 Spacing => new(Px(5f), Px(4f));
+    /// <summary>Filet du cadre et sous les titres.</summary>
+    public static readonly Vector4 Rule = Mist with { W = 0.18f };
 
-    /// <summary>Arrondi des coins des infobulles et des menus.</summary>
-    public static float Rounding => Px(6f);
+    /// <summary>Filet entre deux lignes.</summary>
+    public static readonly Vector4 RuleSoft = Mist with { W = 0.08f };
 
-    /// <summary>Bordure des infobulles et des menus : la couleur d'accent, adoucie.</summary>
-    public static Vector4 Border => Accent with { W = 0.45f };
+    // Noms gardés pour le code des plugins : l'accent est désormais l'inversion claire.
+    public static Func<Vector4> AccentProvider { get; set; } = () => Mist;
+    public static Vector4 Accent => Mist;
+    public static readonly Vector4 Text = Mist;
+    public static readonly Vector4 Dim = Graphite;
+    public static readonly Vector4 Good = Graphite;
+    public static readonly Vector4 Warn = Amber;
+    public static readonly Vector4 Bad = Amber;
+    public static readonly Vector4 Background = Carbon with { W = 0.97f };
+    public static Vector4 Border => Rule;
+    public static float Rounding => 0f;
+
+    // ------------------------------------------------------------------ Mesures
 
     private static float S => ImGuiHelpers.GlobalScale;
 
-    /// <summary>Une taille de l'interface, arrondie au pixel.</summary>
-    private static float Px(float value) => MathF.Round(value * S);
+    /// <summary>
+    /// Une mesure pensée pour un texte de 13 px, à l'échelle du texte affiché, arrondie au pixel : infobulles et menus
+    /// grandissent avec la police au lieu de garder des marges fixes.
+    /// </summary>
+    public static float U(float value) => MathF.Max(1f, MathF.Round(value * ImGui.GetFontSize() / 13f));
+
+    public static Vector2 Padding => new(U(12f), U(7f));
+    public static Vector2 Spacing => new(U(8f), U(6f));
+
+    // ------------------------------------------------------------------ Police
+
+    /// <summary>
+    /// Inter, embarquée dans le plugin : fine (300) pour le texte, normale (400) pour les titres. Les caractères absents
+    /// (japonais, symboles du jeu) viennent de la police du jeu, fusionnée derrière.
+    /// </summary>
+    public static class Fonts
+    {
+        private static IFontAtlas? atlas;
+        private static readonly Dictionary<(bool Regular, int Px), IFontHandle> Handles = new();
+        private static byte[]? light;
+        private static byte[]? regular;
+
+        private static readonly ushort[] Ranges =
+        {
+            0x0020, 0x017F, 0x2010, 0x2027, 0x2030, 0x203A, 0x20AC, 0x20AC, 0x2122, 0x2122,
+            0x2190, 0x2193, 0x2212, 0x2212, 0,
+        };
+
+        private static readonly ushort[] GameRanges =
+        {
+            0x3000, 0x30FF, 0x31F0, 0x31FF, 0x4E00, 0x9FFF, 0xE000, 0xF8FF, 0xFF00, 0xFFEF, 0,
+        };
+
+        public static void Init(IFontAtlas fontAtlas)
+        {
+            atlas = fontAtlas;
+            light = Load("Inter-Light.ttf");
+            regular = Load("Inter-Regular.ttf");
+        }
+
+        private static byte[]? Load(string name)
+        {
+            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
+            if (stream == null) return null;
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            return memory.ToArray();
+        }
+
+        /// <summary>La police à cette taille, ou null le temps que Dalamud la prépare.</summary>
+        public static IFontHandle? Get(bool isRegular, float px)
+        {
+            if (atlas == null) return null;
+            var size = (int)MathF.Round(Math.Clamp(px, 8f, 64f));
+            if (!Handles.TryGetValue((isRegular, size), out var handle))
+            {
+                var data = isRegular ? regular : light;
+                handle = atlas.NewDelegateFontHandle(e => e.OnPreBuild(tk =>
+                {
+                    if (data == null)
+                    {
+                        tk.Font = tk.AddDalamudDefaultFont(size);
+                        return;
+                    }
+                    var font = tk.AddFontFromMemory(data, new SafeFontConfig
+                    {
+                        SizePx = size,
+                        GlyphRanges = Ranges,
+                        PixelSnapH = true,
+                        OversampleH = 2,
+                        OversampleV = 1,
+                    }, isRegular ? "Inter Regular" : "Inter Light");
+                    // Seulement ce qu'Inter n'a pas : japonais, pleine chasse et symboles du jeu.
+                    tk.AddGameGlyphs(new GameFontStyle(GameFontFamily.Axis, size), GameRanges, font);
+                    tk.Font = font;
+                }));
+                Handles[(isRegular, size)] = handle;
+            }
+            return handle.Available ? handle : null;
+        }
+
+        /// <summary>Pousse la police, ou ne fait rien si elle n'est pas encore prête.</summary>
+        public static IDisposable? Push(bool isRegular, float px) => Get(isRegular, px)?.Push();
+
+        public static void Dispose()
+        {
+            foreach (var handle in Handles.Values) handle.Dispose();
+            Handles.Clear();
+            atlas = null;
+        }
+    }
 
     // ------------------------------------------------------------------ Ouverture
 
-    /// <summary>Ouvre une infobulle stylée ; tout ce qui est dessiné jusqu'au Dispose s'y affiche.</summary>
+    // Lignes déjà posées dans l'infobulle ouverte : un filet léger sépare chaque ligne de la précédente.
+    private static int rows;
+
+    /// <summary>Ouvre une infobulle ; tout ce qui est dessiné jusqu'au Dispose s'y affiche.</summary>
     public static IDisposable Begin() => Begin(1f);
 
     private static IDisposable Begin(float alpha)
     {
         var style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Padding)
-                          .Push(ImGuiStyleVar.WindowRounding, Rounding)
+                          .Push(ImGuiStyleVar.WindowRounding, 0f)
                           .Push(ImGuiStyleVar.WindowBorderSize, 1f)
                           .Push(ImGuiStyleVar.ItemSpacing, Spacing)
                           .Push(ImGuiStyleVar.Alpha, alpha);
         var colors = ImRaii.PushColor(ImGuiCol.PopupBg, Background)
-                           .Push(ImGuiCol.Border, Accent with { W = 0.45f })
-                           .Push(ImGuiCol.Text, Text);
+                           .Push(ImGuiCol.Border, Rule)
+                           .Push(ImGuiCol.Separator, RuleSoft)
+                           .Push(ImGuiCol.Text, Mist);
+        // Inter fine, à la taille du texte qui accompagne l'infobulle.
+        var font = Fonts.Push(false, ImGui.GetFontSize());
         ImGui.BeginTooltip();
         ImGui.SetWindowFontScale(1f);
-        return new Scope(style, colors);
+        rows = 0;
+        return new Scope(style, colors, font);
     }
 
     // Infobulle ancrée : sa taille mesurée, l'élément sur lequel elle est posée,
@@ -78,18 +184,15 @@ public static class Tip
     private static int anchoredSinceFrame;
 
     /// <summary>
-    /// Infobulle centrée sur un élément (une case à cocher...) au lieu de suivre la souris :
-    /// juste en dessous de lui, ou au-dessus s'il n'y a pas la place, sans sortir de l'écran.
-    /// Elle reste invisible deux images à son apparition, le temps que sa taille soit connue :
-    /// elle s'affiche ainsi directement à sa place, sans glisser.
+    /// Infobulle centrée sur un élément au lieu de suivre la souris : juste en dessous de lui, ou au-dessus s'il n'y a
+    /// pas la place, sans sortir de l'écran. Elle reste invisible deux images, le temps que sa taille soit connue.
     /// </summary>
     public static IDisposable BeginAnchored(Vector2 itemMin, Vector2 itemMax)
     {
         var frame = ImGui.GetFrameCount();
-        // Un léger décalage (alignement à droite recalculé...) ne compte pas comme un autre élément.
         var moved = float.IsNaN(lastAnchor.X) || Vector2.Distance(itemMin, lastAnchor) > 2f * S;
         if (moved || frame - lastAnchoredFrame > 1)
-            anchoredSinceFrame = frame; // nouvel élément survolé, ou infobulle qui réapparaît
+            anchoredSinceFrame = frame;
         lastAnchor = itemMin;
         lastAnchoredFrame = frame;
         var measuring = frame - anchoredSinceFrame < 2;
@@ -97,10 +200,9 @@ public static class Tip
         var viewport = ImGui.GetMainViewport();
         var screenMin = viewport.WorkPos;
         var screenMax = viewport.WorkPos + viewport.WorkSize;
-        var gap = 6f * S;
+        var gap = U(6f);
         var size = lastAnchoredSize;
 
-        // Centrée sur l'élément ; collée au bord de l'écran si elle en dépasserait.
         var x = (itemMin.X + itemMax.X) / 2f;
         var pivotX = 0.5f;
         if (x + size.X / 2f > screenMax.X)
@@ -114,7 +216,6 @@ public static class Tip
             pivotX = 0f;
         }
 
-        // En dessous ; au-dessus s'il n'y a pas la place.
         var y = itemMax.Y + gap;
         var pivotY = 0f;
         if (y + size.Y > screenMax.Y)
@@ -129,33 +230,31 @@ public static class Tip
         return scope;
     }
 
-    /// <summary>
-    /// Même apparence pour une fenêtre surgissante (menu, liste de choix) : à pousser avant
-    /// ImGui.BeginPopup et à retirer après ImGui.EndPopup.
-    /// </summary>
+    /// <summary>Même apparence pour une fenêtre surgissante : à pousser avant ImGui.BeginPopup, à retirer après EndPopup.</summary>
     public static IDisposable PushPopupStyle()
     {
-        var style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(Px(5f), Px(5f)))
-                          .Push(ImGuiStyleVar.PopupRounding, Rounding)
+        var style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
+                          .Push(ImGuiStyleVar.PopupRounding, 0f)
                           .Push(ImGuiStyleVar.PopupBorderSize, 1f)
-                          .Push(ImGuiStyleVar.ItemSpacing, new Vector2(Px(6f), Px(1f)));
+                          .Push(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         var colors = ImRaii.PushColor(ImGuiCol.PopupBg, Background)
-                           .Push(ImGuiCol.Border, Accent with { W = 0.45f })
-                           .Push(ImGuiCol.Separator, new Vector4(1f, 1f, 1f, 0.10f))
-                           .Push(ImGuiCol.Text, Text);
-        return new PopupScope(style, colors);
+                           .Push(ImGuiCol.Border, Rule)
+                           .Push(ImGuiCol.Separator, Rule)
+                           .Push(ImGuiCol.Text, Mist);
+        return new PopupScope(style, colors, Fonts.Push(false, ImGui.GetFontSize()));
     }
 
-    private sealed class PopupScope(IDisposable style, IDisposable colors) : IDisposable
+    private sealed class PopupScope(IDisposable style, IDisposable colors, IDisposable? font) : IDisposable
     {
         public void Dispose()
         {
+            font?.Dispose();
             colors.Dispose();
             style.Dispose();
         }
     }
 
-    private sealed class Scope(IDisposable style, IDisposable colors) : IDisposable
+    private sealed class Scope(IDisposable style, IDisposable colors, IDisposable? font) : IDisposable
     {
         private bool disposed;
 
@@ -165,15 +264,15 @@ public static class Tip
                 return;
             disposed = true;
             ImGui.EndTooltip();
+            font?.Dispose();
             colors.Dispose();
             style.Dispose();
         }
     }
 
     /// <summary>
-    /// Remplace ImGui.SetTooltip : même texte, avec le style commun. S'il y a plusieurs lignes,
-    /// la première sert de titre ; les lignes d'aide (« Clic : ... », « Ctrl + clic : ... »)
-    /// passent en bas, plus discrètes, avec une icône de souris.
+    /// Remplace ImGui.SetTooltip. S'il y a plusieurs lignes, la première sert de titre et les autres de lignes. Les
+    /// aides de clic ou de raccourci (« Clic : … », « Ctrl + clic : … ») ne sont plus affichées.
     /// </summary>
     public static void Show(string text)
     {
@@ -181,153 +280,188 @@ public static class Tip
             return;
 
         var content = new List<string>();
-        var hints = new List<string>();
         foreach (var raw in text.Replace("\r", string.Empty).Split('\n'))
         {
-            var line = raw.TrimEnd();
-            if (IsHint(line))
-                hints.Add(line.Trim());
-            else
+            var line = raw.Trim();
+            if (line.Length > 0 && !IsHint(line))
                 content.Add(line);
         }
-
-        // Pas de lignes vides : toutes les lignes sont séparées du même espace.
-        content.RemoveAll(l => l.Length == 0);
+        if (content.Count == 0)
+            return;
 
         using (Begin())
         {
-            for (var i = 0; i < content.Count; i++)
+            if (content.Count == 1)
             {
-                if (i == 0 && content.Count > 1)
-                    ImGui.TextColored(Accent, content[i]);
-                else
-                    ImGui.TextUnformatted(content[i]);
+                ImGui.TextUnformatted(content[0]);
+                return;
             }
-
-            foreach (var hint in hints)
-                Hint(hint);
+            Title(content[0]);
+            for (var i = 1; i < content.Count; i++)
+            {
+                RowRule();
+                ImGui.TextUnformatted(content[i]);
+            }
         }
     }
 
     private static bool IsHint(string line)
     {
-        var l = line.TrimStart();
-        return l.StartsWith("Clic", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("Ctrl", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("Double-clic", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("Maj +", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("Tab ", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("Tab :", StringComparison.OrdinalIgnoreCase);
+        return line.StartsWith("Clic", StringComparison.OrdinalIgnoreCase)
+            || line.StartsWith("Ctrl", StringComparison.OrdinalIgnoreCase)
+            || line.StartsWith("Double-clic", StringComparison.OrdinalIgnoreCase)
+            || line.StartsWith("Maj +", StringComparison.OrdinalIgnoreCase)
+            || line.StartsWith("Tab ", StringComparison.OrdinalIgnoreCase)
+            || line.StartsWith("Tab :", StringComparison.OrdinalIgnoreCase);
     }
 
     // ------------------------------------------------------------------ Éléments
 
-    /// <summary>Titre de l'infobulle, dans la couleur d'accent.</summary>
-    public static void Title(string text) => ImGui.TextColored(Accent, text);
-
-    /// <summary>Texte secondaire, plus discret.</summary>
-    public static void Note(string text) => ImGui.TextColored(Dim, text);
-
-    /// <summary>Aide d'un clic ou d'un raccourci : discrète, avec une icône de souris ou de clavier.</summary>
-    public static void Hint(string text)
+    /// <summary>Titre : Inter normale, puis un filet sur toute la largeur.</summary>
+    public static void Title(string text)
     {
-        var keyboard = text.StartsWith("Tab", StringComparison.OrdinalIgnoreCase) ||
-                       text.StartsWith("Maj", StringComparison.OrdinalIgnoreCase);
-        Line(keyboard ? FontAwesomeIcon.Keyboard : FontAwesomeIcon.MousePointer, Dim, text, color: Dim);
+        using (Fonts.Push(true, ImGui.GetFontSize()))
+            ImGui.TextUnformatted(text);
+        RuleLine(Rule);
+        rows = 0;
     }
 
-    /// <summary>Ligne avec une icône colorée, un texte, puis un détail plus discret.</summary>
+    /// <summary>Titre suivi d'une étiquette d'état sur la même ligne.</summary>
+    public static void Title(string text, string pill, Vector4 pillColor)
+    {
+        using (Fonts.Push(true, ImGui.GetFontSize()))
+            ImGui.TextUnformatted(text);
+        ImGui.SameLine(0, U(10f));
+        Pill(pill, pillColor);
+        RuleLine(Rule);
+        rows = 0;
+    }
+
+    /// <summary>Texte secondaire, en gris, sur sa propre ligne.</summary>
+    public static void Note(string text)
+    {
+        RowRule();
+        ImGui.TextColored(Graphite, text);
+    }
+
+    /// <summary>Les aides de clic ne sont plus affichées : on les laisse à la découverte.</summary>
+    public static void Hint(string text) { }
+
+    /// <summary>Ligne : icône grise (ou ambre si elle demande une action), trait « | », texte, puis un détail gris.</summary>
     public static void Line(FontAwesomeIcon icon, Vector4 iconColor, string text, string? detail = null, Vector4? color = null)
     {
+        RowRule();
         var lineH = ImGui.GetTextLineHeight();
         var start = ImGui.GetCursorScreenPos();
         var glyph = icon.ToIconString();
 
-        // Colonne fixe : le dessin de chaque icône se centre sur l'axe de la colonne, pour que des icônes de largeurs
-        // différentes (coche, sablier, baguette…) tombent les unes sous les autres, et tous les textes s'alignent.
-        // En hauteur, le dessin se centre sur celui des majuscules du texte.
+        // Colonne fixe : chaque icône se centre sur l'axe de la colonne, et en hauteur sur le milieu des majuscules.
         var textMiddle = start.Y + CapMiddle();
         ImGui.Dummy(new Vector2(MarkColumn, lineH));
         using (ImRaii.PushFont(UiBuilder.IconFont))
         {
-            var size = ImGui.CalcTextSize(glyph);
-            var drawSize = ImGui.GetFontSize() * Math.Min(1f, lineH * 0.9f / Math.Max(size.Y, 1f));
+            var drawSize = IconPx(lineH);
             var (inkMin, inkMax) = GlyphInk(glyph[0], drawSize);
             var pos = new Vector2(MathF.Round(start.X + MarkAxis - (inkMin.X + inkMax.X) / 2f),
                                   MathF.Round(textMiddle - (inkMin.Y + inkMax.Y) / 2f));
-            ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), drawSize, pos, ImGui.GetColorU32(iconColor), glyph);
+            ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), drawSize, pos, ImGui.GetColorU32(Calm(iconColor)), glyph);
         }
 
         Bar(textMiddle);
-        if (color is { } c)
-            ImGui.TextColored(c, text);
-        else
-            ImGui.TextUnformatted(text);
+        ImGui.TextColored(color is { } c ? Calm(c, text: true) : Mist, text);
 
         if (!string.IsNullOrEmpty(detail))
         {
-            ImGui.SameLine(0, 6f * S);
-            ImGui.TextColored(Dim, detail);
+            ImGui.SameLine(0, U(6f));
+            ImGui.TextColored(Graphite, detail);
         }
     }
 
-    /// <summary>Ligne avec un point de couleur à la place de l'icône, dans la même colonne que les icônes.</summary>
+    /// <summary>Ligne avec un petit carré de couleur à la place de l'icône.</summary>
     public static void DotLine(Vector4 color, string text)
     {
+        RowRule();
         var lineH = ImGui.GetTextLineHeight();
         var start = ImGui.GetCursorScreenPos();
-        var radius = 3.5f * S;
+        var half = MathF.Max(2f, U(3f));
+        var middle = start.Y + CapMiddle();
 
         ImGui.Dummy(new Vector2(MarkColumn, lineH));
-        ImGui.GetWindowDrawList().AddCircleFilled(new Vector2(MathF.Round(start.X + MarkAxis), MathF.Round(start.Y + CapMiddle())),
-                                                  radius, ImGui.GetColorU32(color));
+        var c = new Vector2(MathF.Round(start.X + MarkAxis), MathF.Round(middle));
+        ImGui.GetWindowDrawList().AddRectFilled(c - new Vector2(half), c + new Vector2(half), ImGui.GetColorU32(color));
 
-        Bar(start.Y + CapMiddle());
+        Bar(middle);
         ImGui.TextColored(color, text);
     }
 
     /// <summary>
-    /// Trait vertical « | » entre la colonne des icônes et le texte, avec le même écart de chaque côté. D'une ligne à
-    /// l'autre, les traits laissent tous le même petit vide : infobulles, menus et listes ont exactement le même rendu.
+    /// Les couleurs que les plugins donnaient aux icônes (vert, bleu…) deviennent du gris ; l'ambre (et le rouge, qui
+    /// devient ambre) reste : c'est la seule couleur du style. Un texte coloré garde le blanc s'il n'est pas une alerte.
     /// </summary>
+    private static Vector4 Calm(Vector4 color, bool text = false)
+    {
+        var warm = color.X > 0.85f && color.Z < 0.6f && color.X - color.Z > 0.35f;
+        if (warm) return Amber with { W = color.W };
+        if (text) return color.X + color.Y + color.Z < 2.2f ? Graphite : Mist;
+        return Graphite;
+    }
+
+    // Filet léger entre deux lignes d'une infobulle (pas avant la première).
+    private static void RowRule()
+    {
+        if (rows++ > 0)
+            RuleLine(RuleSoft);
+    }
+
+    /// <summary>Un filet horizontal d'un pixel sur toute la largeur de la fenêtre, avec l'espacement normal autour.</summary>
+    private static void RuleLine(Vector4 color)
+    {
+        using (ImRaii.PushColor(ImGuiCol.Separator, color))
+            ImGui.Separator();
+    }
+
+    /// <summary>Trait vertical « | » entre la colonne des icônes et le texte, avec le même écart de chaque côté.</summary>
     private static void Bar(float middle)
     {
-        var gap = MathF.Round(7f * S);
+        var gap = U(7f);
         ImGui.SameLine(0, gap);
-        DrawBar(ImGui.GetWindowDrawList(), ImGui.GetCursorScreenPos().X, middle,
-                ImGui.GetTextLineHeight() + ImGui.GetStyle().ItemSpacing.Y);
+        DrawBar(ImGui.GetWindowDrawList(), ImGui.GetCursorScreenPos().X, middle, float.MaxValue);
         ImGui.Dummy(new Vector2(1f, ImGui.GetTextLineHeight()));
         ImGui.SameLine(0, gap);
     }
 
     /// <summary>
-    /// Le trait « | » lui-même, à l'abscisse <paramref name="x"/>, centré sur <paramref name="middle"/>. Il couvre
-    /// l'écart entre deux lignes (<paramref name="pitch"/>) moins un vide fixe : les traits de lignes voisines restent
-    /// séparés du même petit espace partout.
+    /// Le trait « | » lui-même, à l'abscisse <paramref name="x"/>, centré sur <paramref name="middle"/> : un peu plus
+    /// haut que les majuscules, et jamais plus long que l'écart entre deux lignes (<paramref name="pitch"/>) moins un
+    /// petit vide.
     /// </summary>
     internal static void DrawBar(ImDrawListPtr drawList, float x, float middle, float pitch)
     {
-        var half = MathF.Floor((pitch - BarBreak) / 2f);
+        var (min, max) = GlyphInk('E', ImGui.GetFontSize());
+        var cap = max.Y > min.Y ? max.Y - min.Y : ImGui.GetTextLineHeight() * 0.6f;
+        var half = MathF.Min(MathF.Round(cap * 0.65f), MathF.Floor((pitch - BarBreak) / 2f));
         var px = MathF.Round(x) + 0.5f;
         var y = MathF.Round(middle);
-        drawList.AddLine(new Vector2(px, y - half), new Vector2(px, y + half), ImGui.GetColorU32(Dim with { W = 0.45f }), 1f);
+        drawList.AddLine(new Vector2(px, y - half), new Vector2(px, y + half), ImGui.GetColorU32(Mist with { W = 0.22f }), 1f);
     }
 
-    // Vide entre les traits de deux lignes voisines.
     private static float BarBreak => MathF.Max(3f, MathF.Round(3f * S));
 
-    // La colonne des icônes et des points : assez large pour la plus grande icône utilisée.
-    // Juste la largeur de la plus grande icône (0,9 ligne) : l'écart jusqu'au trait est alors le même que du trait au texte.
-    private static float MarkColumn => MathF.Round(ImGui.GetTextLineHeight() * 0.9f);
+    // Taille des icônes des lignes : un peu moins que la hauteur des majuscules allongée, comme le texte fin.
+    private static float IconPx(float lineH)
+    {
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+        {
+            var native = ImGui.GetFontSize();
+            return MathF.Round(native * Math.Min(1f, lineH * 0.78f / Math.Max(native, 1f)));
+        }
+    }
 
-    // Axe vertical commun de la colonne : le milieu des icônes, dessinées au plus à 0,9 ligne de haut.
-    private static float MarkAxis => MathF.Round(ImGui.GetTextLineHeight() * 0.45f);
+    // La colonne des icônes, et son axe vertical commun.
+    private static float MarkColumn => MathF.Round(ImGui.GetTextLineHeight() * 0.8f);
+    private static float MarkAxis => MathF.Round(ImGui.GetTextLineHeight() * 0.4f);
 
-    /// <summary>
-    /// Le dessin réel d'un caractère de la police active, écrit à la taille <paramref name="drawSize"/> : son coin haut
-    /// gauche et son coin bas droit, depuis la position d'écriture. Sans les marges de sa case, qui changent d'une
-    /// icône à l'autre : c'est ce dessin qu'on centre pour que toutes les icônes tombent au même endroit.
-    /// </summary>
+    /// <summary>Le dessin réel d'un caractère de la police active, écrit à la taille <paramref name="drawSize"/>.</summary>
     private static unsafe (Vector2 Min, Vector2 Max) GlyphInk(char c, float drawSize)
     {
         var font = ImGui.GetFont();
@@ -346,78 +480,73 @@ public static class Tip
         return max.Y > min.Y ? (min.Y + max.Y) / 2f : ImGui.GetTextLineHeight() / 2f;
     }
 
-    /// <summary>Petite étiquette arrondie (« Fait », « 2/3 », « En cours »...).</summary>
+    /// <summary>Petite étiquette à angles droits, cerclée d'un filet.</summary>
     public static void Pill(string text, Vector4 color)
     {
-        var pad = new Vector2(7f, 1f) * S;
+        var pad = new Vector2(U(6f), U(1f));
         var size = ImGui.CalcTextSize(text) + pad * 2f;
         var pos = ImGui.GetCursorScreenPos();
         var lineH = ImGui.GetTextLineHeight();
         var dl = ImGui.GetWindowDrawList();
         ImGui.Dummy(new Vector2(size.X, lineH));
-        var min = new Vector2(pos.X, pos.Y + (lineH - size.Y) / 2f);
-        dl.AddRectFilled(min, min + size, ImGui.GetColorU32(color with { W = 0.18f }), size.Y / 2f);
-        dl.AddRect(min, min + size, ImGui.GetColorU32(color with { W = 0.55f }), size.Y / 2f, ImDrawFlags.None, 1f);
-        dl.AddText(min + pad, ImGui.GetColorU32(color), text);
+        var min = new Vector2(MathF.Round(pos.X), MathF.Round(pos.Y + (lineH - size.Y) / 2f));
+        var tint = Calm(color, text: true);
+        dl.AddRect(min, min + size, ImGui.GetColorU32(tint with { W = 0.6f }), 0f, ImDrawFlags.None, 1f);
+        dl.AddText(min + pad, ImGui.GetColorU32(tint), text);
     }
 
-    /// <summary>Titre suivi d'une étiquette d'état sur la même ligne.</summary>
-    public static void Title(string text, string pill, Vector4 pillColor)
-    {
-        Title(text);
-        ImGui.SameLine(0, 12f * S);
-        Pill(pill, pillColor);
-    }
-
-    /// <summary>Une pastille par étape (3 pour le Mini Cactpot), ou une barre au-delà de 12.</summary>
+    /// <summary>Une case par étape (3 pour le Mini Cactpot), ou une barre au-delà de 12.</summary>
     public static void Pips(int count, int target)
     {
-        var accent = Accent;
         var dl = ImGui.GetWindowDrawList();
         var pos = ImGui.GetCursorScreenPos();
-        var h = MathF.Round(7f * S);
-        var empty = ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.10f));
+        var h = U(6f);
 
         if (target <= 12)
         {
-            var w = MathF.Round((target <= 4 ? 26f : 14f) * S);
-            var gap = MathF.Round(4f * S);
+            var w = U(target <= 4 ? 24f : 12f);
+            var gap = U(3f);
             for (var i = 0; i < target; i++)
             {
                 var min = pos + new Vector2(i * (w + gap), 0);
-                dl.AddRectFilled(min, min + new Vector2(w, h), i < count ? ImGui.GetColorU32(accent) : empty, h / 2f);
+                if (i < count)
+                    dl.AddRectFilled(min, min + new Vector2(w, h), ImGui.GetColorU32(Mist));
+                else
+                    dl.AddRect(min, min + new Vector2(w, h), ImGui.GetColorU32(Rule), 0f, ImDrawFlags.None, 1f);
             }
             ImGui.Dummy(new Vector2(target * (w + gap) - gap, h));
         }
         else
         {
-            Bar((float)count / Math.Max(target, 1), 180f * S);
+            Bar((float)count / Math.Max(target, 1), U(170f));
         }
     }
 
-    /// <summary>Petite barre arrondie remplie de la couleur d'accent.</summary>
+    /// <summary>Petite barre de progression à angles droits.</summary>
     public static void Bar(float fraction, float width, Vector4? color = null)
     {
         var dl = ImGui.GetWindowDrawList();
         var pos = ImGui.GetCursorScreenPos();
-        var h = MathF.Round(7f * S);
-        dl.AddRectFilled(pos, pos + new Vector2(width, h), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.10f)), h / 2f);
+        var h = U(6f);
+        dl.AddRect(pos, pos + new Vector2(width, h), ImGui.GetColorU32(Rule), 0f, ImDrawFlags.None, 1f);
         var fill = width * Math.Clamp(fraction, 0f, 1f);
         if (fill > 0)
-            dl.AddRectFilled(pos, pos + new Vector2(MathF.Max(fill, h), h), ImGui.GetColorU32(color ?? Accent), h / 2f);
+            dl.AddRectFilled(pos, pos + new Vector2(MathF.Max(fill, 1f), h), ImGui.GetColorU32(color is { } c ? Calm(c, text: true) : Mist));
         ImGui.Dummy(new Vector2(width, h));
     }
 
     // ------------------------------------------------------------------ Menus (clic droit)
 
-    // Largeur des lignes du menu ouvert : la plus grande mesurée à l'image précédente,
-    // pour que toutes les lignes (et leurs raccourcis à droite) soient alignées.
+    // Largeur des lignes du menu ouvert : la plus grande mesurée à l'image précédente.
     private static readonly Dictionary<string, float> MenuWidths = new();
     private static string? menuId;
     private static float menuNeeded;
     private static IDisposable? menuStyle;
 
-    /// <summary>Ouvre un menu (clic droit) au style commun. À fermer avec EndMenu seulement s'il renvoie vrai.</summary>
+    // Une ligne vient d'être posée : la suivante commence par un filet léger.
+    private static bool menuRowAbove;
+
+    /// <summary>Ouvre un menu (clic droit). À fermer avec EndMenu seulement s'il renvoie vrai.</summary>
     public static bool BeginMenu(string id)
     {
         var style = PushPopupStyle();
@@ -430,15 +559,12 @@ public static class Tip
         menuStyle = style;
         menuId = id;
         menuNeeded = 0f;
-        menuJustSeparated = true; // en haut du menu, un titre de groupe n'a pas besoin d'air en plus
-        menuHasSections = false;
-        ImGui.Dummy(new Vector2(0, 1f * S));
+        menuRowAbove = false;
         return true;
     }
 
     public static void EndMenu()
     {
-        ImGui.Dummy(new Vector2(0, 1f * S));
         if (menuId != null)
             MenuWidths[menuId] = menuNeeded;
         menuId = null;
@@ -447,128 +573,153 @@ public static class Tip
         menuStyle = null;
     }
 
-    private static float MenuWidth => MathF.Max(MenuWidths.TryGetValue(menuId ?? string.Empty, out var w) ? w : 0f, 190f * S);
-    private static float MenuRowHeight => MathF.Round(ImGui.GetTextLineHeight() + Px(6f));
+    private static float MenuWidth => MathF.Max(MenuWidths.TryGetValue(menuId ?? string.Empty, out var w) ? w : 0f, U(180f));
+    private static float MenuRowHeight => MathF.Round(ImGui.GetTextLineHeight() + U(12f));
+    private static float MenuEdge => U(12f);
 
-    /// <summary>En-tête du menu (nom de l'onglet, du joueur, de l'objet...) en couleur d'accent.</summary>
+    /// <summary>En-tête du menu (nom du joueur, de l'objectif…), en Inter normale.</summary>
     public static void MenuTitle(string text)
     {
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 10f * S);
-        ImGui.TextColored(Accent, text);
-        menuNeeded = MathF.Max(menuNeeded, ImGui.CalcTextSize(text).X + 20f * S);
-        ImGui.Dummy(new Vector2(0, 1f * S));
+        var rowH = MenuRowHeight;
+        var min = ImGui.GetCursorScreenPos();
+        ImGui.Dummy(new Vector2(MenuWidth, rowH));
+        var lineH = ImGui.GetTextLineHeight();
+        using (Fonts.Push(true, ImGui.GetFontSize()))
+            ImGui.GetWindowDrawList().AddText(new Vector2(MathF.Round(min.X + MenuEdge), MathF.Round(min.Y + (rowH - lineH) / 2f)),
+                                              ImGui.GetColorU32(Mist), text);
+        menuNeeded = MathF.Max(menuNeeded, ImGui.CalcTextSize(text).X + MenuEdge * 2f + U(4f));
+        menuRowAbove = false;
     }
 
-    /// <summary>Titre discret d'un groupe de lignes (« Tâches », « HUD »...).</summary>
+    /// <summary>Titre discret d'un groupe de lignes, en petites lettres grises.</summary>
     public static void MenuSection(string text)
     {
-        ImGui.Dummy(new Vector2(0, (menuJustSeparated ? 1f : 6f) * S));
-        menuJustSeparated = false;
-        menuHasSections = true;
-        // Le titre du groupe part plus à gauche que les lignes, qui sont en retrait sous lui.
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 4f * S);
-        ImGui.TextColored(Dim, text.ToUpperInvariant());
-        menuNeeded = MathF.Max(menuNeeded, ImGui.CalcTextSize(text.ToUpperInvariant()).X + 20f * S);
+        var label = text.ToLowerInvariant();
+        var rowH = MathF.Round(ImGui.GetTextLineHeight() + U(6f));
+        var min = ImGui.GetCursorScreenPos();
+        if (menuRowAbove)
+            HLine(min, MenuWidth, RuleSoft);
+        ImGui.Dummy(new Vector2(MenuWidth, rowH));
+        ImGui.GetWindowDrawList().AddText(new Vector2(MathF.Round(min.X + MenuEdge), MathF.Round(min.Y + U(4f))),
+                                          ImGui.GetColorU32(Graphite), label);
+        menuNeeded = MathF.Max(menuNeeded, ImGui.CalcTextSize(label).X + MenuEdge * 2f);
+        menuRowAbove = false;
     }
 
-    // Colonnes des lignes de menu : le centre des icônes, puis le début du texte. En retrait seulement sous des titres
-    // de groupe ; sans titre, les lignes restent collées à gauche.
-    private static bool menuHasSections;
-    private static float MenuIconX => (menuHasSections ? 20f : 14f) * S;
-    // Écart de part et d'autre du trait « | », comme dans les infobulles.
-    private static float MenuGap => MathF.Round(7f * S);
-
-    // Le trait suit la moitié droite de la plus large icône (dessinée à 0,8 de la police), le texte suit le trait.
-    private static float MenuBarX => MathF.Round(MenuIconX + ImGui.GetFontSize() * 0.4f + MenuGap);
+    // Colonnes des lignes : le centre des icônes, le trait, puis le texte.
+    private static float MenuIconX => MenuEdge + MathF.Round(ImGui.GetTextLineHeight() * 0.4f);
+    private static float MenuGap => U(7f);
+    private static float MenuBarX => MathF.Round(MenuIconX + ImGui.GetTextLineHeight() * 0.4f + MenuGap);
     private static float MenuTextX => MenuBarX + 1f + MenuGap;
 
-    // Juste sous la séparation ou en haut du menu, un titre de groupe n'a pas besoin d'air en plus.
-    private static bool menuJustSeparated;
-
-    /// <summary>La séparation entre le titre du menu et le reste.</summary>
+    /// <summary>Le filet plein entre le titre du menu et le reste.</summary>
     public static void MenuSeparator()
     {
-        ImGui.Dummy(new Vector2(0, 1f * S));
-        ImGui.Separator();
-        ImGui.Dummy(new Vector2(0, 1f * S));
-        menuJustSeparated = true;
+        var min = ImGui.GetCursorScreenPos();
+        HLine(min, MenuWidth, Rule);
+        ImGui.Dummy(new Vector2(MenuWidth, 1f));
+        menuRowAbove = false;
     }
 
+    private static void HLine(Vector2 at, float width, Vector4 color) =>
+        ImGui.GetWindowDrawList().AddRectFilled(new Vector2(at.X, MathF.Round(at.Y)), new Vector2(at.X + width, MathF.Round(at.Y) + 1f),
+                                                ImGui.GetColorU32(color));
+
     /// <summary>
-    /// Ligne de menu : icône, texte, puis à droite un raccourci, un interrupteur (option on/off)
-    /// ou une coche (choix parmi plusieurs). Le menu se ferme au clic ; renvoie vrai si on a cliqué.
+    /// Ligne de menu : icône, trait, texte, puis à droite un raccourci, un interrupteur ou une coche. Survolée, elle
+    /// s'inverse. Une action risquée est en ambre. Le menu se ferme au clic ; renvoie vrai si on a cliqué.
     /// </summary>
     public static bool MenuItem(string label, FontAwesomeIcon icon, string? shortcut = null,
                                 bool? toggled = null, bool selected = false, bool danger = false)
     {
-        menuJustSeparated = false;
         var rowH = MenuRowHeight;
+        var lineH = ImGui.GetTextLineHeight();
         var labelW = ImGui.CalcTextSize(label).X;
-        var rightW = toggled.HasValue ? 26f * S : selected ? 14f * S : shortcut is { Length: > 0 } ? ImGui.CalcTextSize(shortcut).X : 0f;
-        menuNeeded = MathF.Max(menuNeeded, MenuTextX + labelW + (rightW > 0 ? 24f * S + rightW : 0f) + 12f * S);
+        var rightW = toggled.HasValue ? lineH * 1.6f : selected ? lineH : shortcut is { Length: > 0 } ? ImGui.CalcTextSize(shortcut).X : 0f;
+        menuNeeded = MathF.Max(menuNeeded, MenuTextX + labelW + (rightW > 0 ? U(24f) + rightW : 0f) + MenuEdge);
 
         var width = MenuWidth;
         var min = ImGui.GetCursorScreenPos();
         var max = min + new Vector2(width, rowH);
+        if (menuRowAbove)
+            HLine(min, width, RuleSoft);
         var clicked = ImGui.InvisibleButton($"##menu{label}", new Vector2(width, rowH));
         var hovered = ImGui.IsItemHovered();
         var dl = ImGui.GetWindowDrawList();
-        var main = danger ? Bad : Text;
+        menuRowAbove = true;
 
-        // Fond au survol : teinté de la couleur d'accent (ou de rouge pour une action destructrice).
+        // Survol : la ligne s'inverse, en ambre pour une action risquée.
+        var fg = danger ? Amber : Mist;
+        var iconColor = danger ? Amber : Graphite;
+        var barColor = Mist with { W = 0.22f };
         if (hovered)
-            dl.AddRectFilled(min, max, ImGui.GetColorU32((danger ? Bad : Accent) with { W = 0.16f }), Px(5f));
+        {
+            dl.AddRectFilled(min, max, ImGui.GetColorU32(danger ? Amber : Mist));
+            fg = Carbon;
+            iconColor = Carbon;
+            barColor = Carbon with { W = 0.30f };
+        }
 
-        var lineH = ImGui.GetTextLineHeight();
-        var centerY = min.Y + rowH / 2f;
         var textPos = new Vector2(min.X + MenuTextX, min.Y + MathF.Floor((rowH - lineH) / 2f));
         var textMiddle = textPos.Y + CapMiddle();
 
-        // Icône dans une colonne fixe : le centre de son dessin (et non de sa case) est le même pour toutes les icônes,
-        // à la hauteur du milieu des majuscules du texte.
         using (ImRaii.PushFont(UiBuilder.IconFont))
         {
             var glyph = icon.ToIconString();
-            var drawSize = ImGui.GetFontSize() * 0.8f;
+            var drawSize = IconPx(lineH);
             var (inkMin, inkMax) = GlyphInk(glyph[0], drawSize);
-            var iconColor = danger ? Bad : hovered || selected || toggled == true ? Accent : Dim;
             var pos = new Vector2(MathF.Round(min.X + MenuIconX - (inkMin.X + inkMax.X) / 2f),
                                   MathF.Round(textMiddle - (inkMin.Y + inkMax.Y) / 2f));
             dl.AddText(ImGui.GetFont(), drawSize, pos, ImGui.GetColorU32(iconColor), glyph);
         }
 
-        DrawBar(dl, min.X + MenuBarX, textMiddle, rowH + ImGui.GetStyle().ItemSpacing.Y);
-        dl.AddText(textPos, ImGui.GetColorU32(main), label);
+        var (cMin, cMax) = GlyphInk('E', ImGui.GetFontSize());
+        var half = MathF.Round(MathF.Max(cMax.Y - cMin.Y, lineH * 0.6f) * 0.65f);
+        var barX = MathF.Round(min.X + MenuBarX) + 0.5f;
+        dl.AddLine(new Vector2(barX, MathF.Round(textMiddle) - half), new Vector2(barX, MathF.Round(textMiddle) + half), ImGui.GetColorU32(barColor), 1f);
+        dl.AddText(textPos, ImGui.GetColorU32(fg), label);
 
-        var right = max.X - 10f * S;
+        var right = max.X - MenuEdge;
+        var centerY = MathF.Round(textMiddle);
         if (toggled is { } on)
         {
-            // Petit interrupteur, comme dans les réglages.
-            var trackW = 24f * S;
-            var trackH = 13f * S;
-            var tMin = new Vector2(right - trackW, centerY - trackH / 2f);
+            // Interrupteur à angles droits : allumé, plein clair avec un carré sombre ; éteint, un cadre et un carré gris.
+            var trackH = MathF.Round(lineH * 0.62f);
+            var trackW = MathF.Round(trackH * 1.8f);
+            var tMin = new Vector2(right - trackW, centerY - MathF.Round(trackH / 2f));
             var tMax = tMin + new Vector2(trackW, trackH);
-            dl.AddRectFilled(tMin, tMax, ImGui.GetColorU32(on ? Accent : new Vector4(1f, 1f, 1f, 0.14f)), trackH / 2f);
-            var knobR = trackH / 2f - 2f * S;
-            var knobX = on ? tMax.X - trackH / 2f : tMin.X + trackH / 2f;
-            dl.AddCircleFilled(new Vector2(knobX, centerY), knobR, ImGui.GetColorU32(on ? Background : Text with { W = 0.85f }), 16);
+            var ink = hovered ? Carbon : Mist;
+            var inset = MathF.Max(2f, U(2f));
+            var knob = trackH - inset * 2f;
+            if (on)
+            {
+                dl.AddRectFilled(tMin, tMax, ImGui.GetColorU32(ink));
+                var kMin = new Vector2(tMax.X - inset - knob, tMin.Y + inset);
+                dl.AddRectFilled(kMin, kMin + new Vector2(knob), ImGui.GetColorU32(hovered ? Mist : Carbon));
+            }
+            else
+            {
+                dl.AddRect(tMin, tMax, ImGui.GetColorU32(ink with { W = 0.5f }), 0f, ImDrawFlags.None, 1f);
+                var kMin = new Vector2(tMin.X + inset, tMin.Y + inset);
+                dl.AddRectFilled(kMin, kMin + new Vector2(knob), ImGui.GetColorU32(ink with { W = 0.5f }));
+            }
         }
         else if (selected)
         {
             using (ImRaii.PushFont(UiBuilder.IconFont))
             {
                 var glyph = FontAwesomeIcon.Check.ToIconString();
-                var drawSize = ImGui.GetFontSize() * 0.8f;
+                var drawSize = IconPx(lineH);
                 var (inkMin, inkMax) = GlyphInk(glyph[0], drawSize);
                 dl.AddText(ImGui.GetFont(), drawSize,
                            new Vector2(MathF.Round(right - inkMax.X), MathF.Round(textMiddle - (inkMin.Y + inkMax.Y) / 2f)),
-                           ImGui.GetColorU32(Accent), glyph);
+                           ImGui.GetColorU32(hovered ? Carbon : Mist), glyph);
             }
         }
         else if (shortcut is { Length: > 0 })
         {
             var size = ImGui.CalcTextSize(shortcut);
-            dl.AddText(new Vector2(right - size.X, min.Y + MathF.Floor((rowH - lineH) / 2f)), ImGui.GetColorU32(Dim), shortcut);
+            dl.AddText(new Vector2(right - size.X, textPos.Y), ImGui.GetColorU32(hovered ? Carbon with { W = 0.6f } : Graphite), shortcut);
         }
 
         if (clicked)
@@ -576,6 +727,6 @@ public static class Tip
         return clicked;
     }
 
-    /// <summary>Un peu d'air entre deux parties d'une infobulle de survol, à la place d'une barre.</summary>
-    public static void Gap() => ImGui.Dummy(new Vector2(0, Px(2f)));
+    /// <summary>Un peu d'air entre deux parties d'une infobulle.</summary>
+    public static void Gap() => ImGui.Dummy(new Vector2(0, U(2f)));
 }

@@ -97,10 +97,10 @@ public sealed partial class ConfigWindow : Window, IDisposable
         Size = new Vector2(Powerl3ss.Settings.SettingsDial.Diameter(S));
         Flags = dial.Prepare(S);
         windowStyle = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
-                            .Push(ImGuiStyleVar.WindowRounding, 12f * S)
+                            .Push(ImGuiStyleVar.WindowRounding, 0f)
                             .Push(ImGuiStyleVar.WindowBorderSize, 1f);
         windowColors = ImRaii.PushColor(ImGuiCol.WindowBg, WindowBg with { W = Math.Clamp(Cfg.SettingsOpacity, 0f, 1f) })
-                             .Push(ImGuiCol.Border, Line);
+                             .Push(ImGuiCol.Border, Tip.Rule);
 
     }
 
@@ -119,10 +119,12 @@ public sealed partial class ConfigWindow : Window, IDisposable
 
     public override void Draw()
     {
-        using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 7f * S)
-                                .Push(ImGuiStyleVar.GrabRounding, 7f * S)
-                                .Push(ImGuiStyleVar.PopupRounding, 8f * S)
-                                .Push(ImGuiStyleVar.ScrollbarRounding, 8f * S)
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 0f)
+                                .Push(ImGuiStyleVar.GrabRounding, 0f)
+                                .Push(ImGuiStyleVar.PopupRounding, 0f)
+                                .Push(ImGuiStyleVar.ScrollbarRounding, 0f)
+                                .Push(ImGuiStyleVar.ChildRounding, 0f)
+                                .Push(ImGuiStyleVar.FrameBorderSize, 1f)
                                 .Push(ImGuiStyleVar.ScrollbarSize, 8f * S)
                                 .Push(ImGuiStyleVar.FramePadding, new Vector2(9f, 5f) * S)
                                 .Push(ImGuiStyleVar.ItemSpacing, new Vector2(8f, 8f) * S)
@@ -133,6 +135,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
                                  .Push(ImGuiCol.FrameBg, InputBg)
                                  .Push(ImGuiCol.FrameBgHovered, InputBgHover)
                                  .Push(ImGuiCol.FrameBgActive, InputBgHover)
+                                 .Push(ImGuiCol.Border, Tip.Rule)
                                  .Push(ImGuiCol.Button, InputBg)
                                  .Push(ImGuiCol.ButtonHovered, InputBgHover)
                                  .Push(ImGuiCol.ButtonActive, AccentSoft)
@@ -142,12 +145,16 @@ public sealed partial class ConfigWindow : Window, IDisposable
                                  .Push(ImGuiCol.CheckMark, Accent)
                                  .Push(ImGuiCol.SliderGrab, TextMain)
                                  .Push(ImGuiCol.SliderGrabActive, White)
-                                 .Push(ImGuiCol.PopupBg, new Vector4(0.09f, 0.10f, 0.13f, 0.98f))
+                                 .Push(ImGuiCol.PopupBg, Tip.Background)
                                  .Push(ImGuiCol.ScrollbarBg, Vector4.Zero)
-                                 .Push(ImGuiCol.ScrollbarGrab, new Vector4(1f, 1f, 1f, 0.12f))
-                                 .Push(ImGuiCol.ScrollbarGrabHovered, new Vector4(1f, 1f, 1f, 0.20f))
+                                 .Push(ImGuiCol.ScrollbarGrab, Tip.Mist with { W = 0.14f })
+                                 .Push(ImGuiCol.ScrollbarGrabHovered, Tip.Mist with { W = 0.24f })
                                  .Push(ImGuiCol.ScrollbarGrabActive, AccentBorder)
                                  .Push(ImGuiCol.Separator, Line);
+
+        // Le contenu des pages est en Inter fine, comme les HUD ; la roue garde ses propres polices.
+
+        using var interFont = Tip.Fonts.Push(false, ImGui.GetFontSize());
 
         if (!dial.Draw("BetterChat", Array.IndexOf(Sections, page), S, Accent,
                        i => page = Sections[i], DrawPage))
@@ -297,12 +304,12 @@ public sealed partial class ConfigWindow : Window, IDisposable
             SaveSoon();
     }
 
-    /// <summary>Une astuce : un point de la couleur d'accent, puis le texte.</summary>
+    /// <summary>Une astuce, en gris, après un petit tiret.</summary>
     private void HintLine(string text)
     {
         var start = ImGui.GetCursorScreenPos();
-        var dotY = start.Y + ImGui.GetTextLineHeight() / 2f;
-        ImGui.GetWindowDrawList().AddCircleFilled(new Vector2(start.X + 3f * S, dotY), 3f * S, Col(Accent));
+        var dashY = MathF.Round(start.Y + Tip.CapMiddle());
+        ImGui.GetWindowDrawList().AddRectFilled(new Vector2(start.X, dashY), new Vector2(start.X + MathF.Round(6f * S), dashY + 1f), Col(TextDim));
         ImGui.SetCursorScreenPos(start + new Vector2(14f * S, 0f));
         using (ImRaii.PushColor(ImGuiCol.Text, TextDim))
             ImGui.TextWrapped(text);
@@ -338,7 +345,9 @@ public sealed partial class ConfigWindow : Window, IDisposable
             foreach (var (label, level) in levels)
             {
                 var p = ImGui.GetCursorScreenPos();
-                ImGui.GetWindowDrawList().AddCircleFilled(p + new Vector2(4f * S, ImGui.GetTextLineHeight() / 2f), 4f * S, Col(LevelColor(level)));
+                var sq = MathF.Round(4f * S);
+                var sc = new Vector2(MathF.Round(p.X + 4f * S), MathF.Round(p.Y + ImGui.GetTextLineHeight() / 2f));
+                ImGui.GetWindowDrawList().AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(LevelColor(level)));
                 ImGui.SetCursorScreenPos(p + new Vector2(13f * S, 0f));
                 ImGui.TextColored(TextDim, label);
                 ImGui.SameLine(0, 16f * S);
@@ -365,7 +374,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
                 for (var slot = 0; slot < ChatActivity.Slots; slot++)
                 {
                     var min = new Vector2(origin.X + labelW + slot * (cellW + gap), y);
-                    drawList.AddRectFilled(min, min + new Vector2(cellW, cellH), Col(LevelColor(data.Level(day, slot))), 6f * S);
+                    drawList.AddRectFilled(min, min + new Vector2(cellW, cellH), Col(LevelColor(data.Level(day, slot))));
                 }
             }
 
@@ -830,7 +839,6 @@ public sealed partial class ConfigWindow : Window, IDisposable
                 SectionTitle("Interface");
                 Block(() =>
                 {
-                    changed |= ColorRow("Couleur d'accent", "Onglet actif, mentions, réglages.", Cfg.AccentColor, v => Cfg.AccentColor = v);
                     changed |= ColorRow("Texte secondaire", "L'heure des messages, les séparateurs de date, les compteurs (« x3 », messages épinglés) et la catégorie des autotraductions.", Cfg.SecondaryColor, v => Cfg.SecondaryColor = v);
                 });
 
@@ -869,7 +877,6 @@ public sealed partial class ConfigWindow : Window, IDisposable
             Cfg.ShowMacroPreview = d.ShowMacroPreview;
             Cfg.WindowOpacity = d.WindowOpacity;
             Cfg.MarketPrices = d.MarketPrices;
-            Cfg.AccentColor = d.AccentColor;
             Cfg.SecondaryColor = d.SecondaryColor;
             Cfg.UseGameColors = d.UseGameColors;
             Cfg.ChannelColors.Clear();
@@ -1027,7 +1034,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
             ImGui.SameLine();
             if ((ImGui.Button("Ajouter##playerColor") || entered) && newColorPlayer.Trim().Length > 0)
             {
-                plugin.SetPlayerColor(newColorPlayer.Trim(), Cfg.AccentColor with { W = 1f });
+                plugin.SetPlayerColor(newColorPlayer.Trim(), Tip.Mist);
                 newColorPlayer = string.Empty;
             }
         });

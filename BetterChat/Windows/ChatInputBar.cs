@@ -78,7 +78,7 @@ public sealed class ChatInputBar
     }
 
     private Configuration Cfg => plugin.Configuration;
-    private Vector4 Accent => Cfg.AccentColor with { W = 1f };
+    private static Vector4 Accent => Tip.Mist;
 
     /// <summary>Appelé quand on clique dans la zone pour écrire.</summary>
     public Action? ClickedIn { get; set; }
@@ -365,11 +365,14 @@ public sealed class ChatInputBar
             }
 
             if (selected)
-                drawList.AddRectFilled(min, min + new Vector2(width, rowH), Col(Accent with { W = 0.18f }), 6f * S);
+                drawList.AddRectFilled(min, min + new Vector2(width, rowH), Col(Tip.Mist));
 
             var textY = min.Y + MathF.Round((rowH - lineH) / 2f);
             var textW = Measure(entry.Text);
-            DrawOutlinedText(drawList, new Vector2(min.X + 6f * S, textY), selected ? Accent : TextMain, entry.Text);
+            if (selected)
+                drawList.AddText(new Vector2(min.X + 6f * S, textY), Col(Tip.Carbon), entry.Text);
+            else
+                DrawOutlinedText(drawList, new Vector2(min.X + 6f * S, textY), TextMain, entry.Text);
 
             // La catégorie, à droite, si elle tient.
             var titleW = Measure(entry.Title);
@@ -439,8 +442,12 @@ public sealed class ChatInputBar
 
         var hovered = ImGui.IsItemHovered();
         var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(min, min + size, Col(color with { W = hovered ? 0.26f : 0.16f }), 8f * S);
-        drawList.AddCircleFilled(min + new Vector2(11.5f * S, height / 2f), 3.5f * S, Col(color));
+        // Canal choisi : une puce à angles vifs teintée de la couleur du canal, et un petit carré.
+        drawList.AddRectFilled(min, min + size, Col(color with { W = hovered ? 0.22f : 0.12f }));
+        drawList.AddRect(min, min + size, Col(color with { W = 0.45f }), 0f, ImDrawFlags.None, 1f);
+        var sq = MathF.Round(3.5f * S);
+        var sc = new Vector2(MathF.Round(min.X + 11.5f * S), MathF.Round(min.Y + height / 2f));
+        drawList.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(color));
 
         var textPos = min + new Vector2(20f * S, (height - ImGui.GetTextLineHeight()) / 2f);
         drawList.PushClipRect(min, min + new Vector2(size.X - 4f * S, height), true);
@@ -586,7 +593,9 @@ public sealed class ChatInputBar
         }
         else
         {
-            dl.AddCircleFilled(new Vector2(min.X + 12f * S, centerY), (active ? 4f : 3.5f) * S, Col(color with { W = 1f }));
+            var sq = MathF.Round((active ? 4f : 3.5f) * S);
+            var sc = new Vector2(MathF.Round(min.X + 12f * S), MathF.Round(centerY));
+            dl.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(color with { W = 1f }));
         }
 
         // Trait « | » entre le point (ou l'icône) et le nom, avec le même écart de chaque côté, comme dans les infobulles.
@@ -766,7 +775,8 @@ public sealed class ChatInputBar
         var size = ImGui.CalcTextSize(text);
         var pos = new Vector2(max.X - size.X - 4f * S, min.Y - size.Y - 6f * S); // le fond s'aligne sur le bord de la saisie
         var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(pos - new Vector2(4f, 2f) * S, pos + size + new Vector2(4f, 2f) * S, Col(PopupBg), 5f * S);
+        drawList.AddRectFilled(pos - new Vector2(4f, 2f) * S, pos + size + new Vector2(4f, 2f) * S, Col(PopupBg));
+        drawList.AddRect(pos - new Vector2(4f, 2f) * S, pos + size + new Vector2(4f, 2f) * S, Col(Tip.Rule), 0f, ImDrawFlags.None, 1f);
         drawList.AddText(pos, Col(color), text);
     }
 

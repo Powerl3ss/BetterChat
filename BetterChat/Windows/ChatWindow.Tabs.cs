@@ -71,7 +71,7 @@ public sealed partial class ChatWindow
         var lineTop = origin.Y + height - 2f * S;
         drawList.AddRectFilled(new Vector2(origin.X + underlineX + TabPadding * S, lineTop),
                                new Vector2(origin.X + underlineX + underlineW - TabPadding * S, origin.Y + height),
-                               Col(Accent), 2f * S);
+                               Col(Tip.Mist));
 
         DrawTabMenu();
 
@@ -170,8 +170,9 @@ public sealed partial class ChatWindow
         var layout = MeasureBadge(text);
         var (top, bottom) = DigitInk();
 
-        var dotColor = urgent ? new Vector4(0.91f, 0.29f, 0.29f, 1f) : new Vector4(0.30f, 0.65f, 1f, 1f);
-        var digitColor = urgent ? new Vector4(1f, 0.47f, 0.47f, 1f) : new Vector4(0.55f, 0.76f, 1f, 1f);
+        // Messages non lus : un carré clair ; ambre quand ils demandent une réponse (mention, message privé).
+        var dotColor = urgent ? Tip.Amber : Tip.Mist;
+        var digitColor = urgent ? Tip.Amber : Tip.Mist;
 
         // Mêmes position et police que le nom de l'onglet : les chiffres sont sur sa ligne, au pixel près.
         // Le point se centre sur le dessin réel des chiffres.
@@ -181,9 +182,12 @@ public sealed partial class ChatWindow
 
         var radius = BadgeDotSize / 2f * S;
         var dotCenter = new Vector2(left + radius, MathF.Round(originY + (top + bottom) / 2f));
+        var dotMin = new Vector2(MathF.Round(dotCenter.X - radius), MathF.Round(dotCenter.Y - radius));
+        var dotMax = dotMin + new Vector2(MathF.Round(radius * 2f));
         if (Cfg.TextOutline && Cfg.OutlineStrength > 0f)
-            drawList.AddCircleFilled(dotCenter, radius + MathF.Max(1f, S), Col(new Vector4(0f, 0f, 0f, 0.6f * Math.Clamp(Cfg.OutlineStrength, 0f, 1f))));
-        drawList.AddCircleFilled(dotCenter, radius, Col(dotColor));
+            drawList.AddRectFilled(dotMin - new Vector2(MathF.Max(1f, S)), dotMax + new Vector2(MathF.Max(1f, S)),
+                                   Col(new Vector4(0f, 0f, 0f, 0.6f * Math.Clamp(Cfg.OutlineStrength, 0f, 1f))));
+        drawList.AddRectFilled(dotMin, dotMax, Col(dotColor));
 
         for (var i = 0; i < text.Length; i++)
             DrawOutlinedText(drawList, new Vector2(originX + layout.PenX[i], originY), digitColor, text[i].ToString());
@@ -202,7 +206,7 @@ public sealed partial class ChatWindow
 
         var hovered = ImGui.IsItemHovered();
         if (hovered && !active)
-            drawList.AddRectFilled(min + new Vector2(2f * S, 4f * S), max - new Vector2(2f * S, 4f * S), Col(HoverOverlay), 7f * S);
+            drawList.AddRectFilled(min + new Vector2(2f * S, 4f * S), max - new Vector2(2f * S, 4f * S), Col(HoverOverlay));
 
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
         {

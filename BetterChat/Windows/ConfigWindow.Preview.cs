@@ -36,12 +36,12 @@ public sealed partial class ConfigWindow
             var drawList = ImGui.GetWindowDrawList();
 
             // Garder un contraste visible pour prévisualiser la transparence du chat.
-            drawList.AddRectFilled(min, max, Col(new Vector4(0.24f, 0.30f, 0.40f, 1f)), 8f * S);
+            drawList.AddRectFilled(min, max, Col(new Vector4(0.24f, 0.24f, 0.26f, 1f)));
 
             var chatMin = min + new Vector2(inset, inset);
             var chatMax = max - new Vector2(inset, inset);
-            drawList.AddRectFilled(chatMin, chatMax, Col(ChatWindow.WindowBg with { W = Math.Clamp(Cfg.WindowOpacity, 0f, 1f) }), 12f * S);
-            drawList.AddRect(chatMin, chatMax, Col(Line), 12f * S);
+            drawList.AddRectFilled(chatMin, chatMax, Col(ChatWindow.WindowBg with { W = Math.Clamp(Cfg.WindowOpacity, 0f, 1f) }));
+            drawList.AddRect(chatMin, chatMax, Col(Tip.Rule), 0f, ImDrawFlags.None, 1f);
 
             // Le même panneau que dans le chat, entre les marges de la fenêtre.
             ChatWindow.DrawMessagesPanelAt(previewList, previewFeed, chatMin + new Vector2(edge, edge), chatMax - new Vector2(edge, edge),

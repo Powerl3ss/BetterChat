@@ -108,7 +108,7 @@ public sealed class MessageList
     public ChatInputBar? Input { get; set; }
 
     private Configuration Cfg => plugin.Configuration;
-    private Vector4 Accent => Cfg.AccentColor with { W = 1f };
+    private static Vector4 Accent => Tip.Mist;
 
     public void Draw(ChatFeed feed, Vector2 size)
     {
@@ -365,7 +365,8 @@ public sealed class MessageList
         // Message qui te cite ou message privé reçu : fond teinté et trait à gauche.
         if (line.Mentioned || line.Kind == ChatKind.TellIncoming)
         {
-            var mark = line.Mentioned ? Accent : plugin.Colors.Of(line.Kind);
+            // Une mention demande une réponse : ambre, la seule couleur du style.
+            var mark = line.Mentioned ? Tip.Amber : plugin.Colors.Of(line.Kind);
             drawList.AddRectFilled(rowMin, rowMax, Col(mark with { W = 0.10f }));
             drawList.AddRectFilled(rowMin, new Vector2(rowMin.X + 3f * S, rowMax.Y), Col(mark with { W = 0.85f }));
         }
@@ -554,7 +555,7 @@ public sealed class MessageList
             var tagW = Measure(tag);
             var pillMin = new Vector2(x, pos.Y + 1f * S);
             var pillMax = new Vector2(x + tagW + 10f * S, pos.Y + lineHeight - 1f * S);
-            drawList.AddRectFilled(pillMin, pillMax, Col(channel with { W = 0.14f }), lineHeight / 2f);
+            drawList.AddRect(pillMin, pillMax, Col(channel with { W = 0.45f }), 0f, ImDrawFlags.None, 1f);
             DrawOutlinedText(drawList, new Vector2(x + 5f * S, pos.Y), channel, tag);
         }
     }
@@ -571,7 +572,7 @@ public sealed class MessageList
                 TextSelection.Highlight(run, offset, selectionStart, selectionStop, Measure) is { } highlight)
             {
                 var rowTop = pos.Y + run.Line * lineHeight;
-                drawList.AddRectFilled(new Vector2(pos.X + highlight.Left, rowTop), new Vector2(pos.X + highlight.Right, rowTop + lineHeight), Col(Accent with { W = 0.38f }));
+                drawList.AddRectFilled(new Vector2(pos.X + highlight.Left, rowTop), new Vector2(pos.X + highlight.Right, rowTop + lineHeight), Col(Tip.Mist with { W = 0.28f }));
             }
 
             offset += run.Text.Length;
@@ -1443,7 +1444,7 @@ public sealed class MessageList
         if (hovered)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
-        var news = new Vector4(0.55f, 0.76f, 1f, 1f);
+        var news = Tip.Amber;
         var rounding = Tip.Rounding;
         var drawList = ImGui.GetWindowDrawList();
 
@@ -1455,7 +1456,7 @@ public sealed class MessageList
             drawList.AddRectFilled(min, max, Col(fill), rounding);
             // Du nouveau : la bordure et le texte passent au bleu de la flèche.
             var border = hasNews ? news with { W = hovered ? 0.9f : 0.6f } : hovered ? Tip.Border with { W = 0.8f } : Tip.Border;
-            drawList.AddRect(min, max, Col(border), rounding);
+            drawList.AddRect(min, max, Col(border), rounding, ImDrawFlags.None, 1f);
 
             var arrowLeft = min.X + paddingX;
             var textPos = new Vector2(arrowLeft + arrowWidth + gap - textInkLeft, MathF.Round(min.Y + paddingY - cellTop));

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.4.5</Version>
+    <Version>0.5.0</Version>
     <!-- Champs du manifeste affichés dans /xlplugins -->
     <Author>Powerl3ss</Author>
     <Name>BetterChat</Name>
@@ -13,6 +13,12 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IconUrl>https://raw.githubusercontent.com/Powerl3ss/BetterChat/main/BetterChat/images/icon.png</IconUrl>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Inter (licence SIL OFL, voir fonts/OFL.txt), réduite à l'alphabet latin. -->
+    <EmbeddedResource Include="fonts\Inter-Light.ttf" LogicalName="Inter-Light.ttf" />
+    <EmbeddedResource Include="fonts\Inter-Regular.ttf" LogicalName="Inter-Regular.ttf" />
+  </ItemGroup>
 
   <ItemGroup>
     <Content Include="images\icon.png">

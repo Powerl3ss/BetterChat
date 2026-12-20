@@ -21,21 +21,22 @@ public sealed partial class ChatWindow : Window, IDisposable
         ImGuiWindowFlags.NoFocusOnAppearing;
 
     // Palette commune avec les réglages.
-    internal static readonly Vector4 WindowBg = new(0.071f, 0.078f, 0.106f, 1f);
-    internal static readonly Vector4 InputBg = new(0.140f, 0.150f, 0.200f, 0.85f);
-    internal static readonly Vector4 HoverOverlay = new(1f, 1f, 1f, 0.05f);
-    internal static readonly Vector4 Line = new(1f, 1f, 1f, 0.075f);
-    internal static readonly Vector4 TextMain = new(0.93f, 0.94f, 0.97f, 1f);
-    internal static readonly Vector4 TextDim = new(0.60f, 0.63f, 0.71f, 1f);
-    internal static readonly Vector4 Danger = new(1f, 0.47f, 0.47f, 1f);
-    internal static readonly Vector4 PopupBg = new(0.09f, 0.10f, 0.13f, 0.98f);
+    // Style commun à tous les plugins (voir Tip) : carbone, clair, gris, filets ; l'ambre pour ce qui alerte.
+    internal static readonly Vector4 WindowBg = Tip.Carbon;
+    internal static readonly Vector4 InputBg = new(0.118f, 0.114f, 0.130f, 0.85f);
+    internal static readonly Vector4 HoverOverlay = Tip.Mist with { W = 0.06f };
+    internal static readonly Vector4 Line = Tip.Mist with { W = 0.12f };
+    internal static readonly Vector4 TextMain = Tip.Mist;
+    internal static readonly Vector4 TextDim = Tip.Graphite;
+    internal static readonly Vector4 Danger = Tip.Amber;
+    internal static readonly Vector4 PopupBg = Tip.Background;
 
     // Marge commune à gauche et à droite : onglets, messages, saisie et icônes s'alignent dessus.
     internal const float EdgeMargin = 10f;
 
     private readonly Plugin plugin;
     private Configuration Cfg => plugin.Configuration;
-    private Vector4 Accent => Cfg.AccentColor with { W = 1f };
+    private static Vector4 Accent => Tip.Mist;
 
     internal static float S => ImGuiHelpers.GlobalScale;
 
@@ -44,8 +45,6 @@ public sealed partial class ChatWindow : Window, IDisposable
     private readonly SearchBar search;
 
     // Police à sa vraie taille : agrandir le texte avec SetWindowFontScale le rend flou.
-    private IFontHandle? chatFont;
-    private float chatFontPx;
 
     private IDisposable? windowStyle;
     private IDisposable? windowColors;
@@ -78,7 +77,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         });
     }
 
-    public void Dispose() => chatFont?.Dispose();
+    public void Dispose() { }
 
     /// <summary>Le joueur a appuyé sur la touche qui ouvre le chat : la saisie de la fenêtre principale la reçoit.</summary>
     /// <summary>La touche du chat : elle réaffiche aussi le chat s'il était masqué par le bouton de l'en-tête.</summary>
@@ -127,21 +126,21 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// <summary>L'apparence commune à la fenêtre de chat et aux onglets détachés.</summary>
     internal static void PushWindowStyle(Configuration cfg, out IDisposable style, out IDisposable colors)
     {
-        var accent = cfg.AccentColor;
+        var accent = Tip.Mist;
         style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
-                      .Push(ImGuiStyleVar.WindowRounding, 12f * S)
+                      .Push(ImGuiStyleVar.WindowRounding, 0f)
                       .Push(ImGuiStyleVar.WindowBorderSize, 1f)
                       .Push(ImGuiStyleVar.ScrollbarSize, 6f * S)
-                      .Push(ImGuiStyleVar.ScrollbarRounding, 6f * S)
-                      .Push(ImGuiStyleVar.PopupRounding, 8f * S)
-                      .Push(ImGuiStyleVar.FrameRounding, 8f * S);
+                      .Push(ImGuiStyleVar.ScrollbarRounding, 0f)
+                      .Push(ImGuiStyleVar.PopupRounding, 0f)
+                      .Push(ImGuiStyleVar.FrameRounding, 0f);
         colors = ImRaii.PushColor(ImGuiCol.WindowBg, WindowBg with { W = Math.Clamp(cfg.WindowOpacity, 0f, 1f) })
-                       .Push(ImGuiCol.Border, Line)
+                       .Push(ImGuiCol.Border, Tip.Rule)
                        .Push(ImGuiCol.ChildBg, Vector4.Zero)
                        .Push(ImGuiCol.PopupBg, PopupBg)
                        .Push(ImGuiCol.ScrollbarBg, Vector4.Zero)
-                       .Push(ImGuiCol.ScrollbarGrab, new Vector4(1f, 1f, 1f, 0.14f))
-                       .Push(ImGuiCol.ScrollbarGrabHovered, new Vector4(1f, 1f, 1f, 0.24f))
+                       .Push(ImGuiCol.ScrollbarGrab, Tip.Mist with { W = 0.14f })
+                       .Push(ImGuiCol.ScrollbarGrabHovered, Tip.Mist with { W = 0.24f })
                        .Push(ImGuiCol.ScrollbarGrabActive, accent with { W = 0.6f })
                        .Push(ImGuiCol.ResizeGrip, new Vector4(1f, 1f, 1f, 0.06f))
                        .Push(ImGuiCol.ResizeGripHovered, accent with { W = 0.5f })
@@ -196,15 +195,8 @@ public sealed partial class ChatWindow : Window, IDisposable
     internal IFontHandle? ChatFont()
     {
         var px = MathF.Round(Math.Clamp(Cfg.FontSize, 10f, 36f));
-        if (chatFont == null || Math.Abs(px - chatFontPx) > 0.1f)
-        {
-            chatFont?.Dispose();
-            chatFontPx = px;
-            chatFont = Plugin.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(
-                e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(px)));
-        }
-
-        return chatFont.Available ? chatFont : null;
+        // Inter fine, comme tous les plugins ; les caractères japonais et les symboles du jeu viennent de la police du jeu.
+        return Tip.Fonts.Get(false, px);
     }
 
     // ------------------------------------------------------------ Petits dessins
@@ -248,9 +240,9 @@ public sealed partial class ChatWindow : Window, IDisposable
     internal static void DrawMessagesPanelAt(MessageList list, ChatFeed feed, Vector2 min, Vector2 max, float opacity)
     {
         var drawList = ImGui.GetWindowDrawList();
-        var rounding = 8f * S;
-        drawList.AddRectFilled(min, max, Col(new Vector4(1f, 1f, 1f, 0.045f * Math.Clamp(opacity, 0f, 1f))), rounding);
-        drawList.AddRect(min, max, Col(new Vector4(1f, 1f, 1f, 0.10f)), rounding, ImDrawFlags.None, 1f);
+        // Panneau à angles vifs, cerclé d'un filet.
+        drawList.AddRectFilled(min, max, Col(Tip.Mist with { W = 0.035f * Math.Clamp(opacity, 0f, 1f) }));
+        drawList.AddRect(min, max, Col(Line), 0f, ImDrawFlags.None, 1f);
 
         ImGui.SetCursorScreenPos(min + Vector2.One);
         list.Draw(feed, new Vector2(MathF.Max(max.X - min.X - 2f, 10f), MathF.Max(max.Y - min.Y - 2f, 10f)));
@@ -311,14 +303,15 @@ public sealed partial class ChatWindow : Window, IDisposable
         var half = new Vector2(size / 2f, size / 2f);
 
         // Pas de fond au repos, comme l'en-tête de DailyToDo : seuls le survol et l'état actif en dessinent un.
+        // Angles vifs ; actif, le bouton s'inverse (fond clair, icône sombre).
         if (active)
-            drawList.AddRectFilled(center - half, center + half, Col(Accent with { W = 0.20f }), 7f * S);
+            drawList.AddRectFilled(center - half, center + half, Col(Tip.Mist));
         else if (hovered)
-            drawList.AddRectFilled(center - half, center + half, Col(HoverOverlay), 7f * S);
+            drawList.AddRectFilled(center - half, center + half, Col(HoverOverlay));
 
         // Hors survol, un gris plus clair quand le contraste est activé : il se détache mieux du décor.
         var idle = Cfg.TextOutline ? Vector4.Lerp(TextDim, TextMain, 0.6f) : TextDim;
-        var color = active ? Accent : hovered ? TextMain : idle;
+        var color = active ? Tip.Carbon : hovered ? TextMain : idle;
         if (isCross)
             DrawCloseCross(drawList, center, color);
         else

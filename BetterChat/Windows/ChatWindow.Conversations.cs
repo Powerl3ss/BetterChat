@@ -76,11 +76,20 @@ public sealed partial class ChatWindow
         var hovered = ImGui.IsItemHovered();
 
         var drawList = ImGui.GetWindowDrawList();
-        var background = selected ? Accent with { W = 0.22f } : new Vector4(1f, 1f, 1f, hovered ? 0.10f : 0.05f);
-        drawList.AddRectFilled(min, min + new Vector2(width, height), Col(background), height / 2f);
+        // Puce à angles vifs : cerclée d'un filet, inversée (fond clair) quand la conversation est ouverte.
+        if (selected)
+            drawList.AddRectFilled(min, min + new Vector2(width, height), Col(Tip.Mist));
+        else
+        {
+            if (hovered) drawList.AddRectFilled(min, min + new Vector2(width, height), Col(HoverOverlay));
+            drawList.AddRect(min, min + new Vector2(width, height), Col(Line), 0f, ImDrawFlags.None, 1f);
+        }
 
         var textY = MathF.Round(min.Y + (height - lineH) / 2f);
-        DrawOutlinedText(drawList, new Vector2(min.X + padX, textY), selected ? Accent : TextMain, label);
+        if (selected)
+            drawList.AddText(new Vector2(min.X + padX, textY), Col(Tip.Carbon), label);
+        else
+            DrawOutlinedText(drawList, new Vector2(min.X + padX, textY), TextMain, label);
         if (badge != null)
             DrawBadge(badge, min.X + padX + labelW + 6f * S, textY, true);
 
