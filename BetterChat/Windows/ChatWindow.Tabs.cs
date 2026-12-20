@@ -75,6 +75,9 @@ public sealed partial class ChatWindow
     private float TabWidth(ChatFeed feed) =>
         ImGui.CalcTextSize(feed.Settings.Name).X + TabRightPadding * 2f;
 
+    /// <summary>Espace entre le nom de l'onglet et le nombre de non-lus.</summary>
+    private static float BadgeSpace => MathF.Round(Tip.U(4f));
+
     /// <summary>Taille du petit chiffre des messages non lus, en exposant dans le coin de l'onglet.</summary>
     private static float BadgeFontPx => MathF.Round(ImGui.GetFontSize() * 0.72f);
 
@@ -89,7 +92,7 @@ public sealed partial class ChatWindow
             float width;
             using (Tip.Fonts.Push(false, BadgeFontPx))
                 width = ImGui.CalcTextSize("9+").X;
-            return MathF.Round(MathF.Max(TabPadding * 0.75f * S, width + 3f * S));
+            return MathF.Round(MathF.Max(TabPadding * 0.75f * S, width + BadgeSpace + 2f * S));
         }
     }
 
@@ -245,7 +248,7 @@ public sealed partial class ChatWindow
         {
             // Le haut des chiffres un peu au-dessus du haut des majuscules du nom, comme un exposant.
             var digitTop = Tip.GlyphInk('0', ImGui.GetFontSize()).Min.Y;
-            var left = nameRight + MathF.Max(1f, Tip.U(1.5f)) - MessageList.TextInkBounds(text).Left;
+            var left = nameRight + BadgeSpace - MessageList.TextInkBounds(text).Left;
             var pos = new Vector2(MathF.Round(left), MathF.Round(capTop - digitTop - Tip.U(4f)));
             DrawOutlinedText(drawList, pos, Tip.Amber, text);
         }
