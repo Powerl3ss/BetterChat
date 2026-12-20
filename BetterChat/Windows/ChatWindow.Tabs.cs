@@ -230,21 +230,20 @@ public sealed partial class ChatWindow
     }
 
     /// <summary>
-    /// Le nombre de messages non lus, en petit dans le coin haut droit de l'onglet, dans sa marge : clair d'ordinaire,
-    /// ambre quand on te parle directement, sombre sur l'onglet affiché.
+    /// Le nombre de messages non lus, en petit dans le coin haut droit de l'onglet, dans sa marge : en ambre, comme le
+    /// bouton « nouveau message », avec un contour sombre.
     /// </summary>
     private void DrawCornerBadge(string text, float right, float top, bool urgent, bool inverted)
     {
         var drawList = ImGui.GetWindowDrawList();
-        var color = urgent ? Tip.Amber : inverted ? Tip.Carbon : Tip.Mist;
+        // Toujours l'ambre du bouton « nouveau message ». Le contour sombre le garde lisible, même sur l'onglet affiché.
+        _ = urgent;
+        _ = inverted;
         using (Tip.Fonts.Push(false, BadgeFontPx))
         {
             var size = ImGui.CalcTextSize(text);
             var pos = new Vector2(MathF.Round(right - 2f * S - size.X), MathF.Round(top + Tip.U(2f)));
-            if (inverted)
-                drawList.AddText(pos, Col(color), text);
-            else
-                DrawOutlinedText(drawList, pos, color, text);
+            DrawOutlinedText(drawList, pos, Tip.Amber, text);
         }
     }
 
