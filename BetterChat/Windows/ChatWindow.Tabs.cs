@@ -73,7 +73,25 @@ public sealed partial class ChatWindow
     /// non lu n'élargit donc jamais l'onglet : ni lui ni ses voisins ne bougent quand une pastille apparaît.
     /// </summary>
     private float TabWidth(ChatFeed feed) =>
-        ImGui.CalcTextSize(feed.Settings.Name).X + TabPadding * 2f * S + BadgeWidth("9+") + BadgeGap * S;
+        ImGui.CalcTextSize(feed.Settings.Name).X + TabPadding * S + TabRightPadding;
+
+    /// <summary>Taille du petit chiffre des messages non lus, en exposant dans le coin de l'onglet.</summary>
+    private static float BadgeFontPx => MathF.Round(ImGui.GetFontSize() * 0.72f);
+
+    /// <summary>
+    /// Marge droite de tous les onglets : la marge normale, juste assez élargie pour loger « 9+ » en petit dans le coin
+    /// haut droit. Ainsi un message non lu ne change ni la largeur d'un onglet ni la place de ses voisins.
+    /// </summary>
+    private static float TabRightPadding
+    {
+        get
+        {
+            float width;
+            using (Tip.Fonts.Push(false, BadgeFontPx))
+                width = ImGui.CalcTextSize("9+").X;
+            return MathF.Round(MathF.Max(TabPadding * S, width + 6f * S));
+        }
+    }
 
     /// <summary>Le nombre de messages non lus. Une mention ou un message privé passe devant : il s'affiche en rouge.</summary>
     private static string? BadgeText(ChatFeed feed)
@@ -195,9 +213,7 @@ public sealed partial class ChatWindow
         var badge = BadgeText(feed);
         var textY = MathF.Floor(min.Y + (size.Y - ImGui.GetTextLineHeight()) / 2f);
         var textX = min.X + TabPadding * S;
-        // Le nom garde sa place ; la pastille s'écrit dans l'espace réservé à sa droite.
-        var reserved = BadgeWidth("9+") + BadgeGap * S;
-        var textEnd = max.X - TabPadding * S - reserved;
+        var textEnd = max.X - TabRightPadding;
 
         // Un peu plus large que le texte, pour ne pas couper son contour.
         var outlineRoom = 2f * S;
@@ -209,7 +225,26 @@ public sealed partial class ChatWindow
         drawList.PopClipRect();
 
         if (badge != null)
-            DrawBadge(badge, textEnd + BadgeGap * S, textY, feed.UnreadMentions > 0, active);
+            DrawCornerBadge(badge, max.X, min.Y, feed.UnreadMentions > 0, active);
+    }
+
+    /// <summary>
+    /// Le nombre de messages non lus, en petit dans le coin haut droit de l'onglet, dans sa marge : clair d'ordinaire,
+    /// ambre quand on te parle directement, sombre sur l'onglet affiché.
+    /// </summary>
+    private void DrawCornerBadge(string text, float right, float top, bool urgent, bool inverted)
+    {
+        var drawList = ImGui.GetWindowDrawList();
+        var color = urgent ? Tip.Amber : inverted ? Tip.Carbon : Tip.Mist;
+        using (Tip.Fonts.Push(false, BadgeFontPx))
+        {
+            var size = ImGui.CalcTextSize(text);
+            var pos = new Vector2(MathF.Round(right - 3f * S - size.X), MathF.Round(top + Tip.U(2f)));
+            if (inverted)
+                drawList.AddText(pos, Col(color), text);
+            else
+                DrawOutlinedText(drawList, pos, color, text);
+        }
     }
 
     private void DrawTabMenu()
