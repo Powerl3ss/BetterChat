@@ -17,23 +17,20 @@ public sealed partial class ChatWindow
 
     private int menuTab = -1;
 
-    // Soulignement de l'onglet actif : il glisse jusqu'au nouvel onglet.
-    private float underlineX;
-    private float underlineW;
-    private bool underlineReady;
-
+    /// <summary>
+    /// En-tête du chat, comme celui des HUD : à gauche, les onglets en cases séparées par des filets verticaux,
+    /// l'onglet affiché inversé ; à droite, les cases des boutons ; un filet sous toute la largeur.
+    /// </summary>
     private void DrawTabBar(Vector2 size, float height)
     {
-        var drawList = ImGui.GetWindowDrawList();
-        var origin = ImGui.GetWindowPos();
-        var iconSize = IconButtonSize;
-        var iconY = MathF.Round((height - iconSize) / 2f);
-        var iconGap = 2f * S;
-        var settingsX = RightButtonX(size.X, FontAwesomeIcon.Cog, iconSize);
-        var hideX = settingsX - iconSize - iconGap;
-        var pinX = hideX - iconSize - iconGap;
-        var searchX = pinX - iconSize - iconGap;
-        var available = searchX - 4f * S;
+        var cell = CellHeight;
+
+        // Cases de droite, de droite à gauche : réglages, masquer, verrou, recherche.
+        var available = HeaderCells(size.X, 0f,
+            ("##settings", FontAwesomeIcon.Cog, false, plugin.ToggleConfigUi),
+            ("##hide", FontAwesomeIcon.EyeSlash, false, () => plugin.ChatCollapsed = true),
+            ("##pin", FontAwesomeIcon.Thumbtack, Cfg.Locked, () => { Cfg.Locked = !Cfg.Locked; Cfg.Save(); }),
+            ("##search", FontAwesomeIcon.Search, search.IsOpen, search.Toggle));
 
         // Si les onglets ne tiennent pas, ils partagent la place et leur nom est coupé.
         var count = plugin.Feeds.Count;
@@ -42,59 +39,33 @@ public sealed partial class ChatWindow
         for (var i = 0; i < count; i++)
         {
             // Un onglet détaché a sa propre fenêtre : il n'a plus sa place dans la barre.
-            widths[i] = plugin.Feeds[i].Settings.Detached ? 0f : TabWidth(plugin.Feeds[i]);
+            widths[i] = plugin.Feeds[i].Settings.Detached ? 0f : TabWidth(plugin.Feeds[i]) + 1f;
             total += widths[i];
         }
 
-        // Le premier onglet part du bord intérieur du panneau des messages : avec sa marge intérieure, son nom
-        // commence exactement là où commencent les messages (marge de la fenêtre, contour, marge du texte).
-        var x = MessagesTextLeft - TabPadding * S;
+        var x = 0f;
         var room = MathF.Max(available - x, 10f);
         var shrink = total > room ? room / total : 1f;
         var activeIndex = Math.Clamp(Cfg.ActiveTab, 0, count - 1);
+        var origin = ImGui.GetWindowPos();
+        var drawList = ImGui.GetWindowDrawList();
 
         for (var i = 0; i < count; i++)
         {
             if (plugin.Feeds[i].Settings.Detached)
                 continue;
 
-            var width = MathF.Floor(widths[i] * shrink);
-            DrawTab(i, new Vector2(x, 0f), new Vector2(width, height), i == activeIndex);
-
-            if (i == activeIndex)
-                MoveUnderline(x, width);
-
-            x += width;
+            var width = MathF.Floor(widths[i] * shrink) - 1f;
+            DrawTab(i, new Vector2(x, 0f), new Vector2(width, cell), i == activeIndex);
+            // Filet vertical à droite de chaque onglet.
+            drawList.AddRectFilled(origin + new Vector2(x + width, 0f), origin + new Vector2(x + width + 1f, cell), Col(Tip.Rule));
+            x += width + 1f;
         }
 
-        // Soulignement de l'onglet actif. Plus de ligne sous la barre : le panneau des messages structure la fenêtre.
-        var lineTop = origin.Y + height - 2f * S;
-        drawList.AddRectFilled(new Vector2(origin.X + underlineX + TabPadding * S, lineTop),
-                               new Vector2(origin.X + underlineX + underlineW - TabPadding * S, origin.Y + height),
-                               Col(Tip.Mist));
+        // Filet sous tout l'en-tête.
+        Rule(size.X, cell);
 
         DrawTabMenu();
-
-        // Boutons à droite.
-        ImGui.SetCursorPos(new Vector2(searchX, iconY));
-        if (IconButton("##search", FontAwesomeIcon.Search, iconSize, search.IsOpen))
-            search.Toggle();
-
-        ImGui.SetCursorPos(new Vector2(pinX, iconY));
-        if (IconButton("##pin", FontAwesomeIcon.Thumbtack, iconSize, Cfg.Locked))
-        {
-            Cfg.Locked = !Cfg.Locked;
-            Cfg.Save();
-        }
-
-        // Masque tout le chat, sans faire revenir celui du jeu. Entrée ou /bchat le réaffichent.
-        ImGui.SetCursorPos(new Vector2(hideX, iconY));
-        if (IconButton("##hide", FontAwesomeIcon.EyeSlash, iconSize))
-            plugin.ChatCollapsed = true;
-
-        ImGui.SetCursorPos(new Vector2(settingsX, iconY));
-        if (IconButton("##settings", FontAwesomeIcon.Cog, iconSize))
-            plugin.ToggleConfigUi();
     }
 
     private float TabWidth(ChatFeed feed)
@@ -164,15 +135,16 @@ public sealed partial class ChatWindow
     /// Bleu d'ordinaire, rouge quand on te parle directement.
     /// </summary>
     /// <param name="textY">Position d'écriture du nom de l'onglet : les chiffres partagent sa ligne de base.</param>
-    private void DrawBadge(string text, float left, float textY, bool urgent)
+    private void DrawBadge(string text, float left, float textY, bool urgent, bool inverted = false)
     {
         var drawList = ImGui.GetWindowDrawList();
         var layout = MeasureBadge(text);
         var (top, bottom) = DigitInk();
 
         // Messages non lus : un carré clair ; ambre quand ils demandent une réponse (mention, message privé).
-        var dotColor = urgent ? Tip.Amber : Tip.Mist;
-        var digitColor = urgent ? Tip.Amber : Tip.Mist;
+        // Sur l'onglet affiché (inversé), en sombre.
+        var dotColor = urgent ? Tip.Amber : inverted ? Tip.Carbon : Tip.Mist;
+        var digitColor = dotColor;
 
         // Mêmes position et police que le nom de l'onglet : les chiffres sont sur sa ligne, au pixel près.
         // Le point se centre sur le dessin réel des chiffres.
@@ -184,13 +156,19 @@ public sealed partial class ChatWindow
         var dotCenter = new Vector2(left + radius, MathF.Round(originY + (top + bottom) / 2f));
         var dotMin = new Vector2(MathF.Round(dotCenter.X - radius), MathF.Round(dotCenter.Y - radius));
         var dotMax = dotMin + new Vector2(MathF.Round(radius * 2f));
-        if (Cfg.TextOutline && Cfg.OutlineStrength > 0f)
+        if (Cfg.TextOutline && Cfg.OutlineStrength > 0f && !inverted)
             drawList.AddRectFilled(dotMin - new Vector2(MathF.Max(1f, S)), dotMax + new Vector2(MathF.Max(1f, S)),
                                    Col(new Vector4(0f, 0f, 0f, 0.6f * Math.Clamp(Cfg.OutlineStrength, 0f, 1f))));
         drawList.AddRectFilled(dotMin, dotMax, Col(dotColor));
 
         for (var i = 0; i < text.Length; i++)
-            DrawOutlinedText(drawList, new Vector2(originX + layout.PenX[i], originY), digitColor, text[i].ToString());
+        {
+            var pos = new Vector2(originX + layout.PenX[i], originY);
+            if (inverted)
+                drawList.AddText(pos, Col(digitColor), text[i].ToString());
+            else
+                DrawOutlinedText(drawList, pos, digitColor, text[i].ToString());
+        }
     }
 
     private void DrawTab(int index, Vector2 pos, Vector2 size, bool active)
@@ -204,9 +182,12 @@ public sealed partial class ChatWindow
         if (ImGui.InvisibleButton($"##tab{index}", size))
             plugin.SelectTab(index);
 
+        // Onglet affiché : la case s'inverse. Survolé : un léger voile.
         var hovered = ImGui.IsItemHovered();
-        if (hovered && !active)
-            drawList.AddRectFilled(min + new Vector2(2f * S, 4f * S), max - new Vector2(2f * S, 4f * S), Col(HoverOverlay));
+        if (active)
+            drawList.AddRectFilled(min, max, Col(Tip.Mist));
+        else if (hovered)
+            drawList.AddRectFilled(min, max, Col(HoverOverlay));
 
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
         {
@@ -223,26 +204,14 @@ public sealed partial class ChatWindow
         // Un peu plus large que le texte, pour ne pas couper son contour.
         var outlineRoom = 2f * S;
         drawList.PushClipRect(new Vector2(textX - outlineRoom, min.Y), new Vector2(textEnd + outlineRoom, max.Y), true);
-        DrawOutlinedText(drawList, new Vector2(textX, textY), active || hovered ? TextMain : TextDim, feed.Settings.Name);
+        if (active)
+            drawList.AddText(new Vector2(textX, textY), Col(Tip.Carbon), feed.Settings.Name);
+        else
+            DrawOutlinedText(drawList, new Vector2(textX, textY), hovered ? TextMain : TextDim, feed.Settings.Name);
         drawList.PopClipRect();
 
         if (badge != null)
-            DrawBadge(badge, textEnd + BadgeGap * S, textY, feed.UnreadMentions > 0);
-    }
-
-    private void MoveUnderline(float x, float width)
-    {
-        if (!underlineReady)
-        {
-            underlineX = x;
-            underlineW = width;
-            underlineReady = true;
-            return;
-        }
-
-        var t = 1f - MathF.Exp(-18f * Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f));
-        underlineX += (x - underlineX) * t;
-        underlineW += (width - underlineW) * t;
+            DrawBadge(badge, textEnd + BadgeGap * S, textY, feed.UnreadMentions > 0, active);
     }
 
     private void DrawTabMenu()

@@ -100,8 +100,9 @@ public sealed class DetachedTabWindow : Window
         using (font != null ? font.Push() : null)
         {
             var size = ImGui.GetWindowSize();
-            var headerH = MathF.Round(MathF.Max(ImGui.GetTextLineHeight() + 12f * S, IconButtonSize + 4f * S));
-            var inputH = MathF.Round(ImGui.GetTextLineHeight() + 20f * S);
+            // Même en-tête et même saisie que le chat : des cases de la hauteur de l'en-tête des HUD, plus leur filet.
+            var headerH = CellHeight + 1f;
+            var inputH = CellHeight + 1f;
             var searchH = search.Update(inputH);
 
             // La recherche a pu être effacée en sortant l'onglet du chat : elle suit ce que montre la barre.
@@ -125,35 +126,24 @@ public sealed class DetachedTabWindow : Window
     {
         var drawList = ImGui.GetWindowDrawList();
         var origin = ImGui.GetWindowPos();
-        var iconSize = IconButtonSize;
-        var reattachX = RightButtonX(size.X, FontAwesomeIcon.SignInAlt, iconSize);
-        var pinX = reattachX - iconSize - 2f * S;
-        var buttonX = pinX - iconSize - 2f * S; // la loupe, le premier des trois boutons
+        // Cases de droite, de droite à gauche : remettre dans le chat, verrou, recherche.
+        var buttonX = chat.HeaderCells(size.X, 0f,
+            ("##reattach", FontAwesomeIcon.SignInAlt, false, () => plugin.SetDetached(Tab, false)),
+            ("##pin", FontAwesomeIcon.Thumbtack, Tab.Locked, () => { Tab.Locked = !Tab.Locked; Cfg.Save(); }),
+            ("##search", FontAwesomeIcon.Search, search.IsOpen, search.Toggle));
+        var cell = CellHeight;
+        Rule(size.X, cell);
 
-        var textPos = origin + new Vector2(MessagesTextLeft, MathF.Floor((height - ImGui.GetTextLineHeight()) / 2f)); // aligné sur les messages
-        drawList.PushClipRect(origin, origin + new Vector2(buttonX - 4f * S, height), true);
-        messages.DrawOutlinedText(drawList, textPos, TextMain, Tab.Name);
+        // Le nom de l'onglet, aligné sur les messages, en Inter normale comme les titres.
+        var textPos = origin + new Vector2(MessagesTextLeft, MathF.Floor((cell - ImGui.GetTextLineHeight()) / 2f));
+        drawList.PushClipRect(origin, origin + new Vector2(buttonX - 4f * S, cell), true);
+        using (Tip.Fonts.Push(true, ImGui.GetFontSize()))
+            messages.DrawOutlinedText(drawList, textPos, TextMain, Tab.Name);
         drawList.PopClipRect();
 
-
         // Le clic droit sur l'en-tête ouvre les options. L'en-tête reste libre pour déplacer la fenêtre.
-        if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(origin, origin + new Vector2(buttonX, height), false) && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+        if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(origin, origin + new Vector2(buttonX, cell), false) && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
             ImGui.OpenPopup("##detachedMenu");
-
-        ImGui.SetCursorPos(new Vector2(buttonX, MathF.Round((height - iconSize) / 2f)));
-        if (chat.IconButton("##search", FontAwesomeIcon.Search, iconSize, search.IsOpen))
-            search.Toggle();
-
-        ImGui.SetCursorPos(new Vector2(pinX, MathF.Round((height - iconSize) / 2f)));
-        if (chat.IconButton("##pin", FontAwesomeIcon.Thumbtack, iconSize, Tab.Locked))
-        {
-            Tab.Locked = !Tab.Locked;
-            Cfg.Save();
-        }
-
-        ImGui.SetCursorPos(new Vector2(reattachX, MathF.Round((height - iconSize) / 2f)));
-        if (chat.IconButton("##reattach", FontAwesomeIcon.SignInAlt, iconSize))
-            plugin.SetDetached(Tab, false);
 
         if (Tip.BeginMenu("##detachedMenu"))
         {

@@ -75,13 +75,14 @@ public sealed class SearchBar
 
     private void DrawField(Vector2 size, float top, float height, FontAwesomeIcon closeColumn)
     {
+        // Comme une ligne d'en-tête : le champ à plat sur toute la largeur, la croix dans une case collée au bord droit,
+        // un filet dessous.
         var margin = EdgeMargin * S;
-        var gap = 6f * S;
-        var close = IconButtonSize;
-        var closeX = RightButtonX(size.X, closeColumn, close);
+        var cell = CellHeight;
+        var closeX = size.X - cell;
 
-        ImGui.SetCursorPos(new Vector2(margin, MathF.Round(top + (height - ImGui.GetFrameHeight()) / 2f)));
-        ImGui.SetNextItemWidth(closeX - gap - margin);
+        ImGui.SetCursorPos(new Vector2(margin, MathF.Round(top + (cell - ImGui.GetFrameHeight()) / 2f)));
+        ImGui.SetNextItemWidth(closeX - 1f - margin * 2f);
 
         // Attend que la barre soit assez sortie : une zone encore hors du cadre ne peut pas prendre le focus.
         if (focus && reveal >= 0.5f)
@@ -91,7 +92,8 @@ public sealed class SearchBar
         }
 
         var text = Text;
-        using (ImRaii.PushColor(ImGuiCol.FrameBg, InputBg))
+        using (ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero))
+        using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f))
         {
             if (ImGui.InputTextWithHint("##searchInput", "Rechercher... (de:Jean canal:CL date:hier)", ref text, 128))
                 Set(text);
@@ -100,8 +102,11 @@ public sealed class SearchBar
         // Échap quitte d'abord la zone de texte : c'est à ce moment-là qu'on ferme la recherche.
         var escape = ImGui.IsItemDeactivated() && ImGui.IsKeyPressed(ImGuiKey.Escape, false);
 
-        ImGui.SetCursorPos(new Vector2(closeX, MathF.Round(top + (height - close) / 2f)));
-        if (chat.IconButton("##closeSearch", FontAwesomeIcon.Times, close) || escape)
+        ImGui.SetCursorPos(new Vector2(closeX, top));
+        if (chat.IconButton("##closeSearch", FontAwesomeIcon.Times, cell) || escape)
             Toggle();
+        var origin = ImGui.GetWindowPos();
+        ImGui.GetWindowDrawList().AddRectFilled(origin + new Vector2(closeX - 1f, top), origin + new Vector2(closeX, top + cell), Col(Tip.Rule));
+        Rule(size.X, top + cell);
     }
 }

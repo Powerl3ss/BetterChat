@@ -171,8 +171,9 @@ public sealed partial class ChatWindow : Window, IDisposable
         {
             var size = ImGui.GetWindowSize();
             // La barre d'onglets est au moins assez haute pour ses boutons à icône.
-            var tabH = MathF.Round(MathF.Max(ImGui.GetTextLineHeight() + 14f * S, IconButtonSize + 6f * S));
-            var inputH = MathF.Round(ImGui.GetTextLineHeight() + 20f * S);
+            // En-tête et saisie : une rangée de cases de la même hauteur que l'en-tête des HUD, plus son filet.
+            var tabH = CellHeight + 1f;
+            var inputH = CellHeight + 1f;
             var searchH = search.Update(inputH);
 
             var tellsH = ConversationBarHeight();
@@ -225,27 +226,25 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// </summary>
     internal static void DrawMessagesPanel(MessageList list, ChatFeed feed, Vector2 size, float top, float height, float opacity)
     {
+        // Les messages occupent toute la largeur, entre le filet de l'en-tête et celui de la saisie.
         var origin = ImGui.GetWindowPos();
-        var edge = EdgeMargin * S;
-        DrawMessagesPanelAt(list, feed, origin + new Vector2(edge, top), origin + new Vector2(size.X - edge, top + height), opacity);
+        DrawMessagesPanelAt(list, feed, origin + new Vector2(0f, top), origin + new Vector2(size.X, top + height), opacity);
     }
 
     /// <summary>
     /// Début du texte des messages depuis le bord de la fenêtre : marge de la fenêtre jusqu'au panneau, un pixel de
     /// contour, puis la marge du texte dans la liste. Les noms d'onglets et le titre d'un onglet détaché s'y alignent.
     /// </summary>
-    internal static float MessagesTextLeft => MathF.Round(EdgeMargin * S + 1f + EdgeMargin * S);
+    internal static float MessagesTextLeft => MathF.Round(EdgeMargin * S);
 
     /// <summary>Le même panneau, placé en coordonnées d'écran (aperçu des réglages).</summary>
     internal static void DrawMessagesPanelAt(MessageList list, ChatFeed feed, Vector2 min, Vector2 max, float opacity)
     {
         var drawList = ImGui.GetWindowDrawList();
-        // Panneau à angles vifs, cerclé d'un filet.
-        drawList.AddRectFilled(min, max, Col(Tip.Mist with { W = 0.035f * Math.Clamp(opacity, 0f, 1f) }));
-        drawList.AddRect(min, max, Col(Line), 0f, ImDrawFlags.None, 1f);
+        // Plus de panneau encadré : comme dans les HUD, le contenu est posé directement sur le fond de la fenêtre.
 
-        ImGui.SetCursorScreenPos(min + Vector2.One);
-        list.Draw(feed, new Vector2(MathF.Max(max.X - min.X - 2f, 10f), MathF.Max(max.Y - min.Y - 2f, 10f)));
+        ImGui.SetCursorScreenPos(min + new Vector2(0f, 1f));
+        list.Draw(feed, new Vector2(MathF.Max(max.X - min.X, 10f), MathF.Max(max.Y - min.Y - 2f, 10f)));
     }
 
     /// <summary>
@@ -288,6 +287,37 @@ public sealed partial class ChatWindow : Window, IDisposable
         drawList.PathStroke(Col(color), ImDrawFlags.None, thickness);
     }
 
+    /// <summary>Hauteur d'une case d'en-tête ou de saisie : une ligne de texte plus 14 (à 13 px), comme dans les HUD.</summary>
+    internal static float CellHeight => MathF.Round(ImGui.GetTextLineHeight() + Tip.U(14f));
+
+    /// <summary>
+    /// Une rangée de cases carrées collées au bord droit, de droite à gauche, séparées par des filets verticaux :
+    /// exactement l'en-tête des HUD des autres plugins. Renvoie le bord gauche de la rangée.
+    /// </summary>
+    internal float HeaderCells(float width, float top, params (string Id, FontAwesomeIcon Icon, bool Active, Action Click)[] cells)
+    {
+        var cell = CellHeight;
+        var drawList = ImGui.GetWindowDrawList();
+        var origin = ImGui.GetWindowPos();
+        var x = width - cell;
+        foreach (var (id, icon, active, click) in cells)
+        {
+            ImGui.SetCursorPos(new Vector2(x, top));
+            if (IconButton(id, icon, cell, active))
+                click();
+            drawList.AddRectFilled(origin + new Vector2(x - 1f, top), origin + new Vector2(x, top + cell), Col(Tip.Rule));
+            x -= cell + 1f;
+        }
+        return x + cell;
+    }
+
+    /// <summary>Un filet horizontal sur toute la largeur de la fenêtre.</summary>
+    internal static void Rule(float width, float y)
+    {
+        var origin = ImGui.GetWindowPos();
+        ImGui.GetWindowDrawList().AddRectFilled(origin + new Vector2(0f, y), origin + new Vector2(width, y + 1f), Col(Tip.Rule));
+    }
+
     internal bool IconButton(string id, FontAwesomeIcon icon, float size, bool active = false)
     {
         var min = ImGui.GetCursorScreenPos();
@@ -295,19 +325,14 @@ public sealed partial class ChatWindow : Window, IDisposable
         var hovered = ImGui.IsItemHovered();
         var drawList = ImGui.GetWindowDrawList();
 
-        // Le dessin de l'icône est calé sur un pixel entier : les fonds se centrent sur lui, pas sur le bouton.
         var isCross = icon == FontAwesomeIcon.Times;
-        var center = isCross
-            ? new Vector2(MathF.Round(min.X + size / 2f), MathF.Round(min.Y + size / 2f))
-            : ConfigWindow.IconVisualCenter(icon, min, min + new Vector2(size, size), IconScale);
-        var half = new Vector2(size / 2f, size / 2f);
+        var center = new Vector2(MathF.Round(min.X + size / 2f), MathF.Round(min.Y + size / 2f));
 
-        // Pas de fond au repos, comme l'en-tête de DailyToDo : seuls le survol et l'état actif en dessinent un.
-        // Angles vifs ; actif, le bouton s'inverse (fond clair, icône sombre).
+        // Une case : le fond remplit exactement le bouton. Actif, il s'inverse (fond clair, icône sombre).
         if (active)
-            drawList.AddRectFilled(center - half, center + half, Col(Tip.Mist));
+            drawList.AddRectFilled(min, min + new Vector2(size, size), Col(Tip.Mist));
         else if (hovered)
-            drawList.AddRectFilled(center - half, center + half, Col(HoverOverlay));
+            drawList.AddRectFilled(min, min + new Vector2(size, size), Col(HoverOverlay));
 
         // Hors survol, un gris plus clair quand le contraste est activé : il se détache mieux du décor.
         var idle = Cfg.TextOutline ? Vector4.Lerp(TextDim, TextMain, 0.6f) : TextDim;

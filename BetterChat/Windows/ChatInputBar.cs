@@ -146,32 +146,39 @@ public sealed class ChatInputBar
 
     public void Draw(Vector2 size, float height)
     {
-        var pad = EdgeMargin * S;
-        // Plus de ligne au-dessus de la saisie : elle s'aligne sur les marges du panneau des messages, juste en dessous.
+        // Comme l'en-tête : un filet sur toute la largeur, puis une rangée de cases. À gauche, le canal ; au milieu,
+        // la saisie à plat ; à droite, l'autotraduction. Des filets verticaux séparent les cases.
+        var top = size.Y - height;
+        Rule(size.X, top);
+        var cell = CellHeight;
+        var rowTop = top + 1f;
 
         var typedChannel = ChatChannels.FromTypedPrefix(inputText);
         var channel = typedChannel ?? plugin.Game.CurrentChannel;
         var label = ChannelText(channel, typedChannel != null);
 
-        var rowH = ImGui.GetFrameHeight();
-        var rowY = MathF.Round(size.Y - height + (height - rowH) / 2f); // sur un pixel entier : pastille et saisie restent nettes
-
-        ImGui.SetCursorPos(new Vector2(pad, rowY));
-        var pillW = DrawChannelPill(channel, label, rowH);
+        ImGui.SetCursorPos(new Vector2(0f, rowTop));
+        var pillW = DrawChannelPill(channel, label, cell);
         DrawChannelMenu();
 
-        ImGui.SameLine(0, 6f * S);
-        ImGui.SetCursorPosY(rowY);
-        DrawTextInput(size.X - pad * 2f - pillW - 6f * S - rowH - 4f * S, channel);
+        var origin = ImGui.GetWindowPos();
+        var drawList = ImGui.GetWindowDrawList();
+        drawList.AddRectFilled(origin + new Vector2(pillW, rowTop), origin + new Vector2(pillW + 1f, rowTop + cell), Col(Tip.Rule));
+
+        var translateX = size.X - cell;
+        var pad = EdgeMargin * S;
+        var inputX = pillW + 1f + pad;
+        ImGui.SetCursorPos(new Vector2(inputX, MathF.Round(rowTop + (cell - ImGui.GetFrameHeight()) / 2f)));
+        DrawTextInput(MathF.Max(20f, translateX - 1f - pad - inputX), channel);
 
         DrawInputFeedback();
         DrawSuggestions();
         DrawMacroPreview();
 
-        ImGui.SameLine(0, 4f * S);
-        ImGui.SetCursorPosY(rowY);
-        if (chat.IconButton("##autoTranslateButton", FontAwesomeIcon.Language, rowH, autoTranslateOpen))
+        ImGui.SetCursorPos(new Vector2(translateX, rowTop));
+        if (chat.IconButton("##autoTranslateButton", FontAwesomeIcon.Language, cell, autoTranslateOpen))
             OpenAutoTranslate(toggle: true);
+        drawList.AddRectFilled(origin + new Vector2(translateX - 1f, rowTop), origin + new Vector2(translateX, rowTop + cell), Col(Tip.Rule));
     }
 
     // ------------------------------------------------------------ Autotraduction
@@ -247,13 +254,17 @@ public sealed class ChatInputBar
 
     private void DrawAutoTranslateField(Vector2 size, float top, float height, float reveal)
     {
+        // Comme la saisie : un filet dessus, le champ à plat, la croix dans une case collée au bord droit, dans la
+        // colonne du bouton d'autotraduction.
         var margin = EdgeMargin * S;
-        var gap = 6f * S;
-        var close = ImGui.GetFrameHeight();
-        var closeX = size.X - margin - close; // dans la même colonne que le bouton d'autotraduction
+        var close = CellHeight;
+        var closeX = size.X - close;
+        Rule(size.X, top);
+        var origin = ImGui.GetWindowPos();
+        ImGui.GetWindowDrawList().AddRectFilled(origin + new Vector2(closeX - 1f, top + 1f), origin + new Vector2(closeX, top + 1f + close), Col(Tip.Rule));
 
-        ImGui.SetCursorPos(new Vector2(margin, MathF.Round(top + (height - ImGui.GetFrameHeight()) / 2f)));
-        ImGui.SetNextItemWidth(closeX - gap - margin);
+        ImGui.SetCursorPos(new Vector2(margin, MathF.Round(top + 1f + (close - ImGui.GetFrameHeight()) / 2f)));
+        ImGui.SetNextItemWidth(closeX - 1f - margin * 2f);
 
         // Attend que la barre soit assez sortie : une zone encore hors du cadre ne peut pas prendre le focus.
         if (autoTranslateFocus && reveal >= 0.5f)
@@ -262,7 +273,8 @@ public sealed class ChatInputBar
             autoTranslateFocus = false;
         }
 
-        using (ImRaii.PushColor(ImGuiCol.FrameBg, InputBg))
+        using (ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero))
+        using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f))
             ImGui.InputTextWithHint("##autoTranslateQuery", "Chercher un mot de l'autotraduction...", ref autoTranslateQuery, 64,
                                     ImGuiInputTextFlags.CallbackCompletion, autoTranslateCallback);
 
@@ -291,7 +303,7 @@ public sealed class ChatInputBar
         var enter = tab || (deactivated && (ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false)));
         var escape = deactivated && ImGui.IsKeyPressed(ImGuiKey.Escape, false);
 
-        ImGui.SetCursorPos(new Vector2(closeX, MathF.Round(top + (height - close) / 2f)));
+        ImGui.SetCursorPos(new Vector2(closeX, top + 1f));
         if (chat.IconButton("##closeAutoTranslate", FontAwesomeIcon.Times, close) || escape)
             CloseAutoTranslate();
         else if (enter && autoTranslateResults.Count > 0)
@@ -423,13 +435,19 @@ public sealed class ChatInputBar
         return GameChat.ChannelLabel(channel);
     }
 
-    /// <summary>La pastille du canal actif. Un clic ouvre la liste, et sa couleur rappelle où partira le message.</summary>
+    /// <summary>
+    /// La case du canal actif, collée au bord gauche : un petit carré et le nom dans la couleur du canal. Un clic ouvre
+    /// la liste ; au survol, un léger voile.
+    /// </summary>
     private float DrawChannelPill(ChatKind channel, string label, float height)
     {
         var color = plugin.Colors.Of(channel);
         var maxLabel = 170f * S;
         var labelW = MathF.Min(Measure(label), maxLabel);
-        var size = new Vector2(labelW + 28f * S, height); // 8 de chaque côté, 12 entre le point et le texte
+        var pad = EdgeMargin * S;
+        var sq = MathF.Max(2f, MathF.Round(Tip.U(3f)));
+        var gap = Tip.U(7f);
+        var size = new Vector2(MathF.Round(pad + sq * 2f + gap + labelW + pad), height);
 
         var min = ImGui.GetCursorScreenPos();
         channelPillMin = min;
@@ -442,44 +460,44 @@ public sealed class ChatInputBar
 
         var hovered = ImGui.IsItemHovered();
         var drawList = ImGui.GetWindowDrawList();
-        // Canal choisi : une puce à angles vifs teintée de la couleur du canal, et un petit carré.
-        drawList.AddRectFilled(min, min + size, Col(color with { W = hovered ? 0.22f : 0.12f }));
-        drawList.AddRect(min, min + size, Col(color with { W = 0.45f }), 0f, ImDrawFlags.None, 1f);
-        var sq = MathF.Round(3.5f * S);
-        var sc = new Vector2(MathF.Round(min.X + 11.5f * S), MathF.Round(min.Y + height / 2f));
-        drawList.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(color));
+        if (hovered || ImGui.IsPopupOpen("##channelMenu"))
+            drawList.AddRectFilled(min, min + size, Col(HoverOverlay));
 
-        var textPos = min + new Vector2(20f * S, (height - ImGui.GetTextLineHeight()) / 2f);
-        drawList.PushClipRect(min, min + new Vector2(size.X - 4f * S, height), true);
+        var textY = MathF.Floor(min.Y + (height - ImGui.GetTextLineHeight()) / 2f);
+        var sc = new Vector2(MathF.Round(min.X + pad + sq), MathF.Round(textY + Tip.CapMiddle()));
+        drawList.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(color with { W = 1f }));
+
+        var textPos = new Vector2(min.X + pad + sq * 2f + gap, textY);
+        drawList.PushClipRect(min, min + new Vector2(size.X - pad / 2f, height), true);
         DrawOutlinedText(drawList, textPos, color, label);
         drawList.PopClipRect();
 
         return size.X;
     }
 
-    // Menu des canaux : une ligne par canal (point et nom de sa couleur, commande à droite),
-    // le canal actif surligné et coché, puis les derniers messages privés.
-    private float ChannelRowHeight => MathF.Round(ImGui.GetTextLineHeight() + 10f * S);
+    // Menu des canaux, même anatomie que les menus du clic droit : lignes séparées par des filets légers, ligne
+    // survolée inversée, un carré (ou une icône), le trait « | », le nom dans la couleur du canal, la commande à
+    // droite et une coche pour le canal actif. Puis les derniers messages privés.
+    private static float ChannelRowHeight => MathF.Round(ImGui.GetTextLineHeight() + Tip.U(12f));
+    private static float ChannelEdge => Tip.U(12f);
+    private static float ChannelMarkX => ChannelEdge + MathF.Round(ImGui.GetTextLineHeight() * 0.4f);
+    private static float ChannelBarX => MathF.Round(ChannelMarkX + ImGui.GetTextLineHeight() * 0.4f + Tip.U(7f));
+    private static float ChannelTextX => ChannelBarX + 1f + Tip.U(7f);
 
-    // Début du nom d'un canal : après le point (ou l'icône), le trait « | » et un écart de 7 de chaque côté.
-    private static float ChannelBarX => MathF.Round(12f * S + ImGui.GetFontSize() * 0.375f + MathF.Round(7f * S));
-    private static float ChannelTextX => ChannelBarX + 1f + MathF.Round(7f * S);
-
-    /// <summary>Le menu s'ouvre au-dessus de la pastille. S'il n'a pas la place (chat en haut de l'écran), il passe dessous.</summary>
+    /// <summary>Le menu s'ouvre juste au-dessus de la case du canal. S'il n'a pas la place (chat en haut de l'écran), dessous.</summary>
     private void PlaceChannelMenu()
     {
-        var gap = 6f * S;
         var channels = channelMenu?.Count ?? 0;
         var tells = plugin.RecentTells.People.Count;
-        var rowStep = ChannelRowHeight + 2f * S;
-        var headers = tells > 0 ? ImGui.GetTextLineHeight() + 27f * S : 0f;
-        var estimatedHeight = (channels + tells) * rowStep + headers + 16f * S;
-        var fitsAbove = channelPillMin.Y - gap - estimatedHeight >= ImGuiHelpers.MainViewport.Pos.Y;
+        var rowStep = ChannelRowHeight + 1f;
+        var headers = tells > 0 ? ChannelRowHeight : 0f;
+        var estimatedHeight = (channels + tells) * rowStep + headers + 2f;
+        var fitsAbove = channelPillMin.Y - estimatedHeight >= ImGuiHelpers.MainViewport.Pos.Y;
 
         if (fitsAbove)
-            ImGui.SetNextWindowPos(channelPillMin - new Vector2(0f, gap), ImGuiCond.Always, new Vector2(0f, 1f));
+            ImGui.SetNextWindowPos(channelPillMin, ImGuiCond.Always, new Vector2(0f, 1f));
         else
-            ImGui.SetNextWindowPos(channelPillMin + new Vector2(0f, channelPillHeight + gap), ImGuiCond.Always);
+            ImGui.SetNextWindowPos(channelPillMin + new Vector2(0f, channelPillHeight), ImGuiCond.Always);
     }
 
     private void DrawChannelMenu()
@@ -506,30 +524,32 @@ public sealed class ChatInputBar
             nameW = MathF.Max(nameW, ImGui.CalcTextSize(person.Text).X);
             detailW = MathF.Max(detailW, ImGui.CalcTextSize(person.World).X);
         }
-        var rowW = MathF.Max(200f * S, ChannelTextX + nameW + 24f * S + detailW + 30f * S);
+        var lineH = ImGui.GetTextLineHeight();
+        var rowW = MathF.Max(Tip.U(180f), ChannelTextX + nameW + Tip.U(24f) + detailW + Tip.U(10f) + lineH + ChannelEdge);
 
+        var first = true;
         for (var i = 0; i < channels.Count; i++)
         {
             var choice = channels[i];
             if (ChannelRow($"##ch{i}", rowW, plugin.Colors.Of(choice.Kind), null, choice.Label,
-                           ChatChannels.Command(choice.Kind), current == choice.Kind))
+                           ChatChannels.Command(choice.Kind), current == choice.Kind, !first))
             {
                 plugin.Game.SwitchChannel(choice.Kind);
                 FocusInput();
                 ImGui.CloseCurrentPopup();
             }
+            first = false;
         }
 
         if (tells.Count > 0)
         {
-            ImGui.Dummy(new Vector2(0f, 5f * S));
-            MenuHeader(FontAwesomeIcon.Envelope, "Messages privés récents");
+            MenuHeader("messages privés récents", rowW);
             var tellColor = plugin.Colors.Of(ChatKind.TellOutgoing);
             for (var i = 0; i < tells.Count; i++)
             {
                 var person = tells[i];
                 var active = current == ChatKind.TellOutgoing && plugin.Game.TellTarget == person.TellTarget;
-                if (ChannelRow($"##tell{i}", rowW, tellColor, FontAwesomeIcon.User, person.Text, person.World, active))
+                if (ChannelRow($"##tell{i}", rowW, tellColor, FontAwesomeIcon.User, person.Text, person.World, active, i > 0))
                 {
                     plugin.Game.SwitchToTell(person);
                     FocusInput();
@@ -541,45 +561,43 @@ public sealed class ChatInputBar
         ImGui.EndPopup();
     }
 
-    /// <summary>Titre d'une partie du menu : icône et texte discrets, puis la séparation commune aux menus.</summary>
-    private static void MenuHeader(FontAwesomeIcon icon, string text)
+    /// <summary>Titre d'une partie du menu : filet plein, puis petites lettres grises, puis un filet plein.</summary>
+    private static void MenuHeader(string text, float width)
     {
-        ImGui.Dummy(new Vector2(0f, 2f * S));
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f * S);
-        Tip.Line(icon, Tip.Dim, text, color: Tip.Dim);
-        Tip.MenuSeparator();
+        var min = ImGui.GetCursorScreenPos();
+        var rowH = ChannelRowHeight;
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(min, min + new Vector2(width, 1f), Col(Tip.Rule));
+        ImGui.Dummy(new Vector2(width, rowH));
+        dl.AddText(new Vector2(min.X + ChannelEdge, MathF.Floor(min.Y + (rowH - ImGui.GetTextLineHeight()) / 2f)), Col(Tip.Graphite), text);
+        dl.AddRectFilled(new Vector2(min.X, min.Y + rowH), new Vector2(min.X + width, min.Y + rowH + 1f), Col(Tip.Rule));
+        ImGui.Dummy(new Vector2(width, 1f));
     }
 
-    /// <summary>
-    /// Une ligne du menu : point (ou icône) et nom dans la couleur du canal, détail discret à droite,
-    /// fond teinté et coche pour le canal actif. Renvoie vrai quand on clique dessus.
-    /// </summary>
-    private bool ChannelRow(string id, float width, Vector4 color, FontAwesomeIcon? icon, string name, string detail, bool active)
+    /// <summary>Une ligne du menu ; survolée, elle s'inverse. Renvoie vrai quand on clique dessus.</summary>
+    private bool ChannelRow(string id, float width, Vector4 color, FontAwesomeIcon? icon, string name, string detail, bool active, bool ruleAbove)
     {
         var rowH = ChannelRowHeight;
         var min = ImGui.GetCursorScreenPos();
+        var dl = ImGui.GetWindowDrawList();
+        if (ruleAbove)
+        {
+            dl.AddRectFilled(min, min + new Vector2(width, 1f), Col(Tip.RuleSoft));
+            ImGui.Dummy(new Vector2(width, 1f));
+            min = ImGui.GetCursorScreenPos();
+        }
         var max = min + new Vector2(width, rowH);
         var clicked = ImGui.InvisibleButton(id, new Vector2(width, rowH));
         var hovered = ImGui.IsItemHovered();
-        var dl = ImGui.GetWindowDrawList();
-        var radius = 6f * S;
-
-        // Fond : teinté de la couleur du canal s'il est actif, léger au survol.
-        if (active)
-        {
-            dl.AddRectFilled(min, max, Col(color with { W = hovered ? 0.26f : 0.18f }), radius);
-            dl.AddRect(min, max, Col(color with { W = 0.40f }), radius, ImDrawFlags.None, 1f);
-        }
-        else if (hovered)
-        {
-            dl.AddRectFilled(min, max, Col(new Vector4(1f, 1f, 1f, 0.07f)), radius);
-        }
+        if (hovered)
+            dl.AddRectFilled(min, max, Col(Tip.Mist));
 
         var lineH = ImGui.GetTextLineHeight();
-        var textY = min.Y + (rowH - lineH) / 2f;
-        var centerY = min.Y + rowH / 2f;
+        var textY = MathF.Floor(min.Y + (rowH - lineH) / 2f);
+        var middle = MathF.Round(textY + Tip.CapMiddle());
+        var ink = color with { W = 1f };
 
-        // Point de couleur, ou icône (messages privés).
+        // Petit carré de la couleur du canal, ou icône (messages privés).
         if (icon is { } fa)
         {
             using (ImRaii.PushFont(UiBuilder.IconFont))
@@ -588,41 +606,42 @@ public sealed class ChatInputBar
                 var scale = 0.75f;
                 var size = ImGui.CalcTextSize(glyph) * scale;
                 dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * scale,
-                           new Vector2(min.X + 12f * S - size.X / 2f, centerY - size.Y / 2f), Col(color with { W = 1f }), glyph);
+                           new Vector2(MathF.Round(min.X + ChannelMarkX - size.X / 2f), MathF.Round(middle - size.Y / 2f)),
+                           Col(hovered ? Tip.Carbon : ink), glyph);
             }
         }
         else
         {
-            var sq = MathF.Round((active ? 4f : 3.5f) * S);
-            var sc = new Vector2(MathF.Round(min.X + 12f * S), MathF.Round(centerY));
-            dl.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(color with { W = 1f }));
+            var sq = MathF.Max(2f, MathF.Round(Tip.U(3.5f)));
+            var sc = new Vector2(MathF.Round(min.X + ChannelMarkX), middle);
+            dl.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(ink));
         }
 
-        // Trait « | » entre le point (ou l'icône) et le nom, avec le même écart de chaque côté, comme dans les infobulles.
-        Tip.DrawBar(dl, min.X + ChannelBarX, textY + Tip.CapMiddle(), rowH + ImGui.GetStyle().ItemSpacing.Y);
-
-        // Nom du canal, dans sa couleur.
-        dl.AddText(new Vector2(min.X + ChannelTextX, textY), Col(color with { W = 1f }), name);
+        // Trait « | », puis le nom dans la couleur du canal (sombre sur la ligne inversée).
+        var half = MathF.Round(lineH * 0.42f);
+        var bx = MathF.Round(min.X + ChannelBarX) + 0.5f;
+        dl.AddLine(new Vector2(bx, middle - half), new Vector2(bx, middle + half), Col(hovered ? Tip.Carbon with { W = 0.30f } : Tip.Mist with { W = 0.22f }), 1f);
+        dl.AddText(new Vector2(min.X + ChannelTextX, textY), Col(hovered ? Tip.Carbon : ink), name);
 
         // Coche du canal actif, tout à droite ; la commande juste avant.
-        var right = max.X - 10f * S;
+        var right = max.X - ChannelEdge;
         if (active)
         {
             using (ImRaii.PushFont(UiBuilder.IconFont))
             {
                 var glyph = FontAwesomeIcon.Check.ToIconString();
-                var scale = 0.8f;
+                var scale = 0.75f;
                 var size = ImGui.CalcTextSize(glyph) * scale;
                 dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * scale,
-                           new Vector2(right - size.X, centerY - size.Y / 2f), Col(color with { W = 1f }), glyph);
+                           new Vector2(MathF.Round(right - size.X), MathF.Round(middle - size.Y / 2f)), Col(hovered ? Tip.Carbon : Tip.Mist), glyph);
             }
         }
-        right -= 20f * S;
+        right -= lineH + Tip.U(10f);
 
         if (detail.Length > 0)
         {
             var detailSize = ImGui.CalcTextSize(detail);
-            dl.AddText(new Vector2(right - detailSize.X, textY), Col(hovered || active ? Tip.Text with { W = 0.75f } : Tip.Dim), detail);
+            dl.AddText(new Vector2(right - detailSize.X, textY), Col(hovered ? Tip.Carbon with { W = 0.6f } : Tip.Graphite), detail);
         }
 
         return clicked;
@@ -630,10 +649,10 @@ public sealed class ChatInputBar
 
     private void DrawTextInput(float width, ChatKind channel)
     {
-        // Le contour prend la couleur du canal pendant la saisie : on voit où part le message.
-        using var border = ImRaii.PushColor(ImGuiCol.Border, plugin.Colors.Of(channel) with { W = inputActive ? 0.6f : 0f });
-        using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, inputActive ? 1f : 0f);
-        using var background = ImRaii.PushColor(ImGuiCol.FrameBg, InputBg);
+        // Saisie à plat, sans cadre : elle occupe sa case entre les filets. La case du canal dit où part le message.
+        using var border = ImRaii.PushColor(ImGuiCol.Border, Vector4.Zero);
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f);
+        using var background = ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero);
 
         if (focusRequested)
         {
