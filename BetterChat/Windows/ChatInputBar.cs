@@ -460,8 +460,9 @@ public sealed class ChatInputBar
 
         var hovered = ImGui.IsItemHovered();
         var drawList = ImGui.GetWindowDrawList();
-        if (hovered || ImGui.IsPopupOpen("##channelMenu"))
-            drawList.AddRectFilled(min, min + size, Col(HoverOverlay));
+        // Un fond très léger de la couleur du canal, un peu plus soutenu au survol ou menu ouvert : on voit où part le message.
+        var tint = hovered || ImGui.IsPopupOpen("##channelMenu") ? 0.22f : 0.12f;
+        drawList.AddRectFilled(min, min + size, Col(color with { W = tint }));
 
         var textY = MathF.Floor(min.Y + (height - ImGui.GetTextLineHeight()) / 2f);
         var sc = new Vector2(MathF.Round(min.X + pad + sq), MathF.Round(textY + Tip.CapMiddle()));

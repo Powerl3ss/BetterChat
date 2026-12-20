@@ -555,6 +555,8 @@ public sealed class MessageList
             var tagW = Measure(tag);
             var pillMin = new Vector2(x, pos.Y + 1f * S);
             var pillMax = new Vector2(x + tagW + 10f * S, pos.Y + lineHeight - 1f * S);
+            // Comme avant : un fond très léger de la couleur du canal, avec un filet de la même couleur.
+            drawList.AddRectFilled(pillMin, pillMax, Col(channel with { W = 0.14f }));
             drawList.AddRect(pillMin, pillMax, Col(channel with { W = 0.45f }), 0f, ImDrawFlags.None, 1f);
             DrawOutlinedText(drawList, new Vector2(x + 5f * S, pos.Y), channel, tag);
         }
