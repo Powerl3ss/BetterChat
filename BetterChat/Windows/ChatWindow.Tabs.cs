@@ -246,7 +246,7 @@ public sealed partial class ChatWindow
             // Le haut des chiffres un peu au-dessus du haut des majuscules du nom, comme un exposant.
             var digitTop = Tip.GlyphInk('0', ImGui.GetFontSize()).Min.Y;
             var left = nameRight + MathF.Max(1f, Tip.U(1.5f)) - MessageList.TextInkBounds(text).Left;
-            var pos = new Vector2(MathF.Round(left), MathF.Round(capTop - digitTop - Tip.U(2f)));
+            var pos = new Vector2(MathF.Round(left), MathF.Round(capTop - digitTop - Tip.U(4f)));
             DrawOutlinedText(drawList, pos, Tip.Amber, text);
         }
     }
