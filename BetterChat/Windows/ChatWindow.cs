@@ -289,7 +289,22 @@ public sealed partial class ChatWindow : Window, IDisposable
     }
 
     /// <summary>Hauteur d'une case d'en-tête ou de saisie : une ligne de texte plus 14 (à 13 px), comme dans les HUD.</summary>
-    internal static float CellHeight => MathF.Round(ImGui.GetTextLineHeight() + Tip.U(14f));
+    /// <remarks>
+    /// Arrondie à la parité du dessin des icônes (la roue sert de référence) : la place libre autour d'une icône se
+    /// partage alors en deux marges égales, au pixel près, au lieu d'un pixel de plus d'un côté.
+    /// </remarks>
+    internal static float CellHeight
+    {
+        get
+        {
+            var cell = MathF.Round(ImGui.GetTextLineHeight() + Tip.U(14f));
+            var ink = ConfigWindow.IconGlyphSize(FontAwesomeIcon.Cog, IconScale);
+            var inkW = MathF.Round(ink.X);
+            if ((int)(cell - inkW) % 2 != 0)
+                cell += 1f;
+            return cell;
+        }
+    }
 
     /// <summary>
     /// Épaisseur du contour de la fenêtre. Il occupe la première et la dernière ligne et colonne de pixels : les cases
