@@ -237,7 +237,7 @@ public sealed partial class ChatWindow
             if (plugin.CanDetachTab && Tip.MenuItem("Détacher dans une fenêtre", FontAwesomeIcon.ExternalLinkAlt))
                 plugin.SetDetached(feed.Settings, true);
 
-            if (Tip.MenuItem("Exporter dans un fichier...", FontAwesomeIcon.FileExport))
+            if (Tip.MenuItem("Exporter dans un fichier…", FontAwesomeIcon.FileExport))
                 plugin.ExportFeed(feed);
 
             if (Tip.MenuItem("Options de l'onglet", FontAwesomeIcon.SlidersH))

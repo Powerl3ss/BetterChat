@@ -43,7 +43,6 @@ public sealed class Plugin : IDalamudPlugin
 
     private const string CommandName = "/bchat";
     private const string LongCommandName = "/betterchat";
-    private const string ChatPrefix = "[BetterChat] ";
 
     // Les messages en attente partent sur le disque toutes les quelques secondes, sans bloquer le jeu.
     private static readonly TimeSpan HistoryFlushDelay = TimeSpan.FromSeconds(4);
@@ -249,16 +248,20 @@ public sealed class Plugin : IDalamudPlugin
             case "verrou":
                 Configuration.Locked = !Configuration.Locked;
                 Configuration.Save();
+                Common.Locked(ChatGui, "BetterChat", Configuration.Locked);
                 break;
             case "debug":
                 Print(DiagnosticLine());
                 break;
-            default:
+            case "":
                 // Masqué par le bouton de l'en-tête : /bchat le réaffiche au lieu de rendre la main au chat du jeu.
                 if ((ChatCollapsed || HiddenByRule) && Configuration.ChatVisible)
                     WakeChat();
                 else
                     ToggleChat();
+                break;
+            default:
+                Common.Unknown(ChatGui, "BetterChat", command, args, "config", "lock", "debug");
                 break;
         }
     }
@@ -788,16 +791,11 @@ public sealed class Plugin : IDalamudPlugin
     {
         get
         {
-            var hide = (Configuration.HideInCombat && Condition[ConditionFlag.InCombat]) || (Configuration.HideInDuty && InDuty);
+            var hide = (Configuration.HideInCombat && Common.InCombat(Condition)) || (Configuration.HideInDuty && Common.InDuty(Condition));
             if (!hide) awake = false;
             return hide && !awake;
         }
     }
-
-    private static bool InDuty =>
-        Condition[ConditionFlag.BoundByDuty] ||
-        Condition[ConditionFlag.BoundByDuty56] ||
-        Condition[ConditionFlag.BoundByDuty95];
 
     /// <summary>Réaffiche le chat, qu'il soit masqué par le bouton de l'en-tête ou par un réglage.</summary>
     public void WakeChat()
@@ -816,5 +814,5 @@ public sealed class Plugin : IDalamudPlugin
         Configuration.Save();
     }
 
-    public static void Print(string message) => ChatGui.Print(ChatPrefix + message);
+    public static void Print(string message) => Common.Reply(ChatGui, "BetterChat", message);
 }

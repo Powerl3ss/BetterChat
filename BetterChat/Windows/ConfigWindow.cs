@@ -20,6 +20,9 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
 
     protected override IReadOnlyList<string> Tabs { get; } = new[] { "Chat", "Onglets", "Contexte", "Alertes", "Joueurs", "Apparence" };
 
+    /// <summary>Au survol d'un réglage d'apparence, le contour du chat passe en ambre, comme celui des HUD.</summary>
+    protected override bool AffectsHud(int index) => index == Tabs.Count - 1;
+
     /// <summary>Ouvre directement les onglets, sur celui qui est affiché.</summary>
     public void ShowTabsPage()
     {
@@ -52,7 +55,7 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
             if (v != Cfg.ChatVisible) plugin.ToggleChat();
         });
         Toggle("Masquer le chat du jeu", "Désactivé, les deux chats sont affichés côte à côte.", Cfg.HideNativeChat, D.HideNativeChat, v => Cfg.HideNativeChat = v);
-        Toggle("Verrouiller la position", "Le chat ne se déplace plus et ne change plus de taille. Aussi avec /bchat lock.", Cfg.Locked, D.Locked, v => Cfg.Locked = v);
+        Toggle("Verrouiller la position", "Le chat ne se déplace plus et ne change plus de taille. Aussi avec /bchat lock. Un onglet détaché garde son propre verrou.", Cfg.Locked, D.Locked, v => Cfg.Locked = v);
         Command("Position", "Ramène le chat à sa place de départ, s'il a disparu hors de l'écran.", "Replacer", () =>
         {
             plugin.ResetChatPosition();
@@ -369,21 +372,26 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
     /// <summary>Une liste de mots, avec une croix pour en retirer un et une ligne pour en ajouter.</summary>
     private void Words(string id, List<string> words, string add, string hint, int length, Action changed)
     {
-        string? removed = null;
         for (var i = 0; i < words.Count; i++)
         {
             ImGui.PushID(i);
-            if (Begin(words[i]))
+            if (Begin(words[i], "La croix à droite le retire de la liste."))
             {
-                if (Cell("##retirer", FontAwesomeIcon.Times, "Retirer", danger: true)) removed = words[i];
+                if (Cell("##retirer", FontAwesomeIcon.Times, "Retirer", danger: true))
+                {
+                    var word = words[i];
+                    Confirm($"Retirer « {word} »", FontAwesomeIcon.TrashAlt, () =>
+                    {
+                        words.Remove(word);
+                        changed();
+                    });
+                }
                 End();
             }
             ImGui.PopID();
         }
-        var word = Entry(id, add, hint, length);
-        if (removed != null) words.Remove(removed);
-        if (word != null && !words.Contains(word)) words.Add(word);
-        if (removed == null && word == null) return;
+        if (Entry(id, add, hint, length) is not { } added) return;
+        if (!words.Contains(added)) words.Add(added);
         changed();
         Touch();
     }
@@ -393,20 +401,19 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
     private void PlayersPage()
     {
         Group("Couleur par joueur", Cfg.PlayerColors.Count == 0 ? "aucune" : Cfg.PlayerColors.Count.ToString());
-        string? removed = null;
         foreach (var (name, color) in Cfg.PlayerColors.ToList())
         {
             ImGui.PushID(name);
             if (Begin(name, "La couleur du nom de ce joueur dans le chat.", color: color with { W = 1f }))
             {
-                if (Cell("##retirer", FontAwesomeIcon.Times, "Retirer", danger: true)) removed = name;
+                if (Cell("##retirer", FontAwesomeIcon.Times, "Retirer", danger: true))
+                    Confirm($"Retirer la couleur de {name}", FontAwesomeIcon.TrashAlt, () => plugin.RemovePlayerColor(name));
                 Space(8f);
                 Swatch("##couleur", color, false, v => plugin.SetPlayerColor(name, v with { W = 1f }, save: false));
                 End();
             }
             ImGui.PopID();
         }
-        if (removed != null) plugin.RemovePlayerColor(removed);
         if (Entry("joueur", "Ajouter un joueur", "Nom du joueur, puis Entrée", 40) is { } added)
             plugin.SetPlayerColor(added, Tip.Mist);
 
@@ -507,13 +514,13 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
         using var font = plugin.ChatFont()?.Push();
         using var style = ImRaii.PushStyle(ImGuiStyleVar.ScrollbarSize, 6f * S);
         var listH = previewList.LastContentHeight > 0f ? previewList.LastContentHeight : ImGui.GetTextLineHeight() * 7f;
-        var edge = ChatWindow.EdgeMargin * S;
+        var edge = Tip.R(ChatWindow.EdgeMargin);
         var inset = P(17f);
         if (!Block(MathF.Round(listH + 2f + (edge + inset) * 2f), out var min, out var width)) return;
         var after = ImGui.GetCursorScreenPos();
         var max = new Vector2(min.X + width, after.Y);
         var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(min, max, Col(new Vector4(0.24f, 0.24f, 0.26f, 1f)));
+        drawList.AddRectFilled(min, max, Col(Tip.Scene));
         var chatMin = min + new Vector2(inset);
         var chatMax = max - new Vector2(inset);
         drawList.AddRectFilled(chatMin, chatMax, Col(ChatWindow.WindowBg with { W = Math.Clamp(Cfg.WindowOpacity, 0f, 1f) }));

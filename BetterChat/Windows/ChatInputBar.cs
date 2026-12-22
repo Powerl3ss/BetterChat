@@ -166,7 +166,7 @@ public sealed class ChatInputBar
         drawList.AddRectFilled(origin + new Vector2(pillW, rowTop), origin + new Vector2(pillW + 1f, rowTop + cell), Col(Tip.Rule));
 
         var translateX = size.X - Frame - cell;
-        var pad = EdgeMargin * S;
+        var pad = Tip.R(EdgeMargin);
         var inputX = pillW + 1f + pad;
         ImGui.SetCursorPos(new Vector2(inputX, MathF.Round(rowTop + (cell - ImGui.GetFrameHeight()) / 2f)));
         DrawTextInput(MathF.Max(20f, translateX - 1f - pad - inputX), channel);
@@ -206,7 +206,7 @@ public sealed class ChatInputBar
         focusRequested = true;
     }
 
-    private float AutoTranslateRowHeight => MathF.Round(ImGui.GetTextLineHeight() + 6f * S);
+    private float AutoTranslateRowHeight => MathF.Round(ImGui.GetTextLineHeight() + Tip.R(6f));
 
     private int AutoTranslateVisibleRows =>
         autoTranslateQuery.Trim().Length == 0 || plugin.Game.AutoTranslate.Entries == null
@@ -256,7 +256,7 @@ public sealed class ChatInputBar
     {
         // Comme la saisie : un filet dessus, le champ à plat, la croix dans une case collée au bord droit, dans la
         // colonne du bouton d'autotraduction.
-        var margin = EdgeMargin * S;
+        var margin = Tip.R(EdgeMargin);
         var close = CellHeight;
         var closeX = size.X - Frame - close;
         Rule(size.X, top);
@@ -275,7 +275,7 @@ public sealed class ChatInputBar
 
         using (ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero))
         using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f))
-            ImGui.InputTextWithHint("##autoTranslateQuery", "Chercher un mot de l'autotraduction...", ref autoTranslateQuery, 64,
+            ImGui.InputTextWithHint("##autoTranslateQuery", "Chercher un mot de l'autotraduction…", ref autoTranslateQuery, 64,
                                     ImGuiInputTextFlags.CallbackCompletion, autoTranslateCallback);
 
         var active = ImGui.IsItemActive();
@@ -335,14 +335,14 @@ public sealed class ChatInputBar
         if (rows == 0)
             return;
 
-        var margin = EdgeMargin * S;
+        var margin = Tip.R(EdgeMargin);
         var width = size.X - margin * 2f;
         var rowH = AutoTranslateRowHeight;
         var lineH = ImGui.GetTextLineHeight();
 
         if (autoTranslateResults.Count == 0)
         {
-            ImGui.SetCursorPos(new Vector2(margin + 6f * S, MathF.Round(bottom - rowH + (rowH - lineH) / 2f)));
+            ImGui.SetCursorPos(new Vector2(margin + Tip.R(6f), MathF.Round(bottom - rowH + (rowH - lineH) / 2f)));
             ImGui.TextColored(TextDim, "Aucun mot trouvé.");
             return;
         }
@@ -381,12 +381,12 @@ public sealed class ChatInputBar
 
             var textY = min.Y + MathF.Round((rowH - lineH) / 2f);
             var textW = Measure(entry.Text);
-            DrawOutlinedText(drawList, new Vector2(min.X + 6f * S, textY), TextMain, entry.Text);
+            DrawOutlinedText(drawList, new Vector2(min.X + Tip.R(6f), textY), TextMain, entry.Text);
 
             // La catégorie, à droite, si elle tient.
             var titleW = Measure(entry.Title);
-            if (entry.Title.Length > 0 && 6f * S + textW + 16f * S + titleW < width - 6f * S)
-                DrawOutlinedText(drawList, new Vector2(min.X + width - 6f * S - titleW, textY), Cfg.SecondaryColor, entry.Title);
+            if (entry.Title.Length > 0 && Tip.R(6f) + textW + Tip.R(16f) + titleW < width - Tip.R(6f))
+                DrawOutlinedText(drawList, new Vector2(min.X + width - Tip.R(6f) - titleW, textY), Cfg.SecondaryColor, entry.Title);
         }
 
         if (picked != null)
@@ -415,11 +415,11 @@ public sealed class ChatInputBar
 
         var min = ImGui.GetItemRectMin();
         var width = ImGui.GetItemRectSize().X;
-        ImGui.SetNextWindowPos(min - new Vector2(0f, 6f * S), ImGuiCond.Always, new Vector2(0f, 1f));
+        ImGui.SetNextWindowPos(min - new Vector2(0f, Tip.R(6f)), ImGuiCond.Always, new Vector2(0f, 1f));
 
         using var tooltip = Tip.Begin();
-        Tip.Note("Aperçu de ton message");
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + MathF.Max(width - Tip.Padding.X * 2f, 160f * S));
+        Tip.Note("Aperçu du message");
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + MathF.Max(width - Tip.Padding.X * 2f, Tip.R(160f)));
         ImGui.TextUnformatted(preview);
         ImGui.PopTextWrapPos();
     }
@@ -439,12 +439,12 @@ public sealed class ChatInputBar
     private float DrawChannelPill(ChatKind channel, string label, float height)
     {
         var color = plugin.Colors.Of(channel);
-        var maxLabel = 170f * S;
+        var maxLabel = Tip.R(170f);
         // Centrage sur le dessin réel des lettres, pas sur leur case : la police laisse un vide après la dernière
         // lettre, qui faisait paraître la marge droite plus grande que la gauche.
         var (inkLeft, inkRight) = MessageList.TextInkBounds(label);
         var labelW = MathF.Min(inkRight - inkLeft, maxLabel);
-        var pad = EdgeMargin * S;
+        var pad = Tip.R(EdgeMargin);
         var sq = MathF.Max(2f, MathF.Round(Tip.U(3f)));
         var gap = Tip.U(7f);
         var size = new Vector2(MathF.Round(pad + sq * 2f + gap + labelW + pad), height);
@@ -673,7 +673,7 @@ public sealed class ChatInputBar
             ImGuiInputTextFlags.EnterReturnsTrue | ImGuiInputTextFlags.CallbackAlways |
             ImGuiInputTextFlags.CallbackHistory | ImGuiInputTextFlags.CallbackCompletion;
 
-        var submitted = ImGui.InputTextWithHint("##chatInput", "Écris ton message...", ref inputText, InputBufferBytes, Flags, inputCallback);
+        var submitted = ImGui.InputTextWithHint("##chatInput", "Écrire un message…", ref inputText, InputBufferBytes, Flags, inputCallback);
 
         var wasActive = inputActive;
         inputActive = ImGui.IsItemActive();
@@ -796,10 +796,10 @@ public sealed class ChatInputBar
         var min = ImGui.GetItemRectMin();
         var max = ImGui.GetItemRectMax();
         var size = ImGui.CalcTextSize(text);
-        var pos = new Vector2(max.X - size.X - 4f * S, min.Y - size.Y - 6f * S); // le fond s'aligne sur le bord de la saisie
+        var pos = new Vector2(max.X - size.X - Tip.R(4f), min.Y - size.Y - Tip.R(6f)); // le fond s'aligne sur le bord de la saisie
         var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(pos - new Vector2(4f, 2f) * S, pos + size + new Vector2(4f, 2f) * S, Col(PopupBg));
-        drawList.AddRect(pos - new Vector2(4f, 2f) * S, pos + size + new Vector2(4f, 2f) * S, Col(Tip.Rule), 0f, ImDrawFlags.None, 1f);
+        drawList.AddRectFilled(pos - new Vector2(Tip.R(4f), Tip.R(2f)), pos + size + new Vector2(Tip.R(4f), Tip.R(2f)), Col(PopupBg));
+        drawList.AddRect(pos - new Vector2(Tip.R(4f), Tip.R(2f)), pos + size + new Vector2(Tip.R(4f), Tip.R(2f)), Col(Tip.Rule), 0f, ImDrawFlags.None, 1f);
         drawList.AddText(pos, Col(color), text);
     }
 
@@ -840,7 +840,7 @@ public sealed class ChatInputBar
         var min = ImGui.GetItemRectMin();
         var lineH = ImGui.GetTextLineHeight() + Tip.Spacing.Y; // espacement de l'infobulle stylée
         var height = lineH * (suggestions.Count + 1) + Tip.Padding.Y * 2f;
-        ImGui.SetNextWindowPos(new Vector2(min.X, min.Y - height - 6f * S));
+        ImGui.SetNextWindowPos(new Vector2(min.X, min.Y - height - Tip.R(6f)));
 
         using var tooltip = Tip.Begin();
 
@@ -856,15 +856,13 @@ public sealed class ChatInputBar
             ImGui.TextColored(i == selectedSuggestion ? Accent : TextMain, suggestion.Command);
             if (suggestion.Description.Length > 0)
             {
-                ImGui.SameLine(left + commandW + 12f * S);
+                ImGui.SameLine(left + commandW + Tip.R(12f));
                 ImGui.TextColored(TextDim, Shorten(suggestion.Description, 60));
             }
         }
-
-        Tip.Hint("Tab : compléter  |  Flèches : choisir");
     }
 
-    private static string Shorten(string text, int max) => text.Length <= max ? text : text[..max] + "...";
+    private static string Shorten(string text, int max) => text.Length <= max ? text : text[..max] + "…";
 
     // ------------------------------------------------------------ Rappel de la zone de texte
 

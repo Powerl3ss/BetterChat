@@ -31,17 +31,31 @@ internal abstract class SettingsPanel : Window, IDisposable
     // Le logo de chaque plugin, dans une grille de 38 : des traits, et un carré ambre de 6.
     private static readonly (string Id, float[][] Lines, Vector2 Dot)[] Family =
     {
-        ("DailyToDo", new[] { new[] { 10f, 17, 14, 21, 22, 11 }, new[] { 10f, 25, 20, 25 } }, new(24, 22)),
+        ("DailyToDo", new[] { new[] { 10f, 17, 14, 21, 22, 11 }, new[] { 10f, 25.5f, 20, 25.5f } }, new(24, 23)),
         ("BigBrother", new[] { new[] { 6f, 19, 13, 12, 25, 12, 32, 19, 25, 26, 13, 26, 6, 19 } }, new(16, 16)),
-        ("Pomme", new[] { new[] { 15f, 26, 15, 11, 27, 8.5f, 27, 23.5f }, new[] { 22f, 21.5f, 27, 21.5f, 27, 26.5f, 22, 26.5f, 22, 21.5f } }, new(9, 23)),
-        ("BetterChat", new[] { new[] { 8f, 10, 30, 10, 30, 24, 17, 24, 12, 29, 12, 24, 8, 24, 8, 10 }, new[] { 20f, 17.5f, 26, 17.5f } }, new(12, 14)),
-        ("MarketTip", new[] { new[] { 10f, 28, 10, 20 }, new[] { 16f, 28, 16, 15 }, new[] { 22f, 28, 22, 18 }, new[] { 28f, 28, 28, 14 } }, new(25, 7)),
-        ("MiniRadar", new[] { new[] { 8f, 8, 30, 8, 30, 30, 8, 30, 8, 8 }, new[] { 19f, 8, 19, 30 }, new[] { 8f, 19, 30, 19 } }, new(22, 11)),
+        ("Pomme", new[] { new[] { 15f, 26, 15, 11, 27, 8.5f, 27, 23.5f }, new[] { 22f, 21.5f, 27, 21.5f, 27, 26.5f, 22, 26.5f, 22, 21.5f } }, new(10, 24)),
+        ("BetterChat", new[] { new[] { 8f, 10, 30, 10, 30, 24, 17, 24, 12, 29, 12, 24, 8, 24, 8, 10 }, new[] { 20f, 17.5f, 26, 17.5f } }, new(12, 15)),
+        ("MarketTip", new[] { new[] { 10f, 28, 10, 20 }, new[] { 16f, 28, 16, 15 }, new[] { 22f, 28, 22, 18 }, new[] { 28f, 28, 28, 13 } }, new(25.5f, 8)),
+        ("MiniRadar", new[] { Circle(19f, 19f, 11.5f), new[] { 19f, 15.5f, 19, 22.5f }, new[] { 15.5f, 19, 22.5f, 19 } }, new(23, 10.5f)),
         ("Cartographe", new[] { new[] { 8f, 8, 18, 8, 18, 18, 8, 18, 8, 8 }, new[] { 20f, 20, 30, 20, 30, 30, 20, 30, 20, 20 }, new[] { 8f, 20, 18, 20, 18, 30, 8, 30, 8, 20 } }, new(22, 10)),
     };
 
-    private static readonly Vector4 FieldBorder = new(0.42f, 0.416f, 0.435f, 1f);
-    private static readonly Vector4 TrackOn = new(0.467f, 0.463f, 0.482f, 1f);
+    private const int CircleSides = 40;
+
+    private static float[] Circle(float x, float y, float radius)
+    {
+        var points = new float[(CircleSides + 1) * 2];
+        for (var i = 0; i <= CircleSides; i++)
+        {
+            var angle = MathF.Tau * i / CircleSides;
+            points[i * 2] = x + MathF.Cos(angle) * radius;
+            points[i * 2 + 1] = y + MathF.Sin(angle) * radius;
+        }
+        return points;
+    }
+
+    private static readonly Vector4 FieldBorder = Tip.Field;
+    private static readonly Vector4 TrackOn = Tip.Track;
     private static readonly Vector4 BandBg = Tip.Mist with { W = 0.06f };
 
     private readonly IDalamudPluginInterface pi;
@@ -413,8 +427,10 @@ internal abstract class SettingsPanel : Window, IDisposable
         Vector2 At(float x, float y) => new(MathF.Round(origin.X + x * k) + 0.5f, MathF.Round(origin.Y + y * k) + 0.5f);
         foreach (var line in lines)
         {
+            // Les traits droits tombent sur des pixels entiers ; un cercle y perdrait sa forme.
+            var curve = line.Length > CircleSides;
             for (var i = 0; i + 1 < line.Length; i += 2)
-                drawList.PathLineTo(At(line[i], line[i + 1]));
+                drawList.PathLineTo(curve ? origin + new Vector2(line[i], line[i + 1]) * k + new Vector2(0.5f) : At(line[i], line[i + 1]));
             drawList.PathStroke(Col(color), ImDrawFlags.None, MathF.Max(1f, 1.3f * S));
         }
         var min = new Vector2(MathF.Round(origin.X + dot.X * k), MathF.Round(origin.Y + dot.Y * k));

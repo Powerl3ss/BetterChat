@@ -23,7 +23,6 @@ public sealed partial class ChatWindow : Window, IDisposable
     // Palette commune avec les réglages.
     // Style commun à tous les plugins (voir Tip) : carbone, clair, gris, filets ; l'ambre pour ce qui alerte.
     internal static readonly Vector4 WindowBg = Tip.Carbon;
-    internal static readonly Vector4 InputBg = new(0.118f, 0.114f, 0.130f, 0.85f);
     internal static readonly Vector4 HoverOverlay = Tip.RowHover;
     internal static readonly Vector4 MessageHover = Tip.Mist with { W = 0.07f };
     internal static readonly Vector4 Line = Tip.Rule;
@@ -96,13 +95,7 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// <summary>Vrai si la fenêtre a été dessinée à l'instant : sinon, seule la zone de saisie du jeu peut servir.</summary>
     public bool IsShownNow => IsOpen && (DateTime.UtcNow - lastDraw).TotalSeconds < 0.5;
 
-    /// <summary>Écran de chargement ou cinématique : le chat s'efface, comme le reste de l'interface du jeu.</summary>
-    public static bool HiddenByGame =>
-        Plugin.Condition[ConditionFlag.OccupiedInCutSceneEvent] ||
-        Plugin.Condition[ConditionFlag.WatchingCutscene] ||
-        Plugin.Condition[ConditionFlag.WatchingCutscene78] ||
-        Plugin.Condition[ConditionFlag.BetweenAreas] ||
-        Plugin.Condition[ConditionFlag.BetweenAreas51];
+    public static bool HiddenByGame => Common.HiddenByGame(Plugin.Condition);
 
     public override bool DrawConditions()
     {
@@ -141,7 +134,7 @@ public sealed partial class ChatWindow : Window, IDisposable
                       .Push(ImGuiStyleVar.PopupRounding, 0f)
                       .Push(ImGuiStyleVar.FrameRounding, 0f);
         colors = ImRaii.PushColor(ImGuiCol.WindowBg, WindowBg with { W = Math.Clamp(cfg.WindowOpacity, 0f, 1f) })
-                       .Push(ImGuiCol.Border, Tip.Rule)
+                       .Push(ImGuiCol.Border, SettingsPanel.HudHighlighted ? Tip.Amber : Tip.Rule)
                        .Push(ImGuiCol.ChildBg, Vector4.Zero)
                        .Push(ImGuiCol.PopupBg, PopupBg)
                        .Push(ImGuiCol.ScrollbarBg, Vector4.Zero)
@@ -169,12 +162,11 @@ public sealed partial class ChatWindow : Window, IDisposable
         if (search.IsOpen)
             plugin.ActiveFeed.SetSearch(search.Text);
 
-        // La fenêtre n'a pas de marges, mais ses infobulles et ses menus en ont besoin.
-        using var popupPadding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(10f, 8f) * S);
-
         var font = ChatFont();
         using (font != null ? font.Push() : null)
         {
+            // La fenêtre n'a pas de marges, mais ses infobulles et ses menus en ont besoin.
+            using var popupPadding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(Tip.R(10f), Tip.R(8f)));
             var size = ImGui.GetWindowSize();
             // La barre d'onglets est au moins assez haute pour ses boutons à icône.
             // En-tête et saisie : une rangée de cases de la même hauteur que l'en-tête des HUD, plus son filet.
@@ -217,16 +209,6 @@ public sealed partial class ChatWindow : Window, IDisposable
         messages.DrawOutlinedText(drawList, pos, color, text);
 
     /// <summary>
-    /// Position du bouton le plus à droite : c'est le dessin de l'icône qui s'aligne sur la marge,
-    /// le bouton autour la dépasse légèrement (il n'est visible qu'au survol).
-    /// </summary>
-    internal static float RightButtonX(float windowWidth, FontAwesomeIcon icon, float buttonSize)
-    {
-        var inset = (buttonSize - IconDraw.IconSize(icon, IconScale).X) / 2f;
-        return MathF.Round(windowWidth - EdgeMargin * S + inset - buttonSize); // sur un pixel entier, comme la croix et le fond
-    }
-
-    /// <summary>
     /// Panneau des messages, même design que la liste d'objectifs de DailyToDo : un cadre arrondi entre les marges
     /// de la fenêtre, dont le fond suit l'opacité réglée (il disparaît avec une fenêtre transparente) et dont le
     /// contour reste visible. La liste se dessine à l'intérieur, à un pixel du contour.
@@ -242,7 +224,7 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// Début du texte des messages depuis le bord de la fenêtre : marge de la fenêtre jusqu'au panneau, un pixel de
     /// contour, puis la marge du texte dans la liste. Les noms d'onglets et le titre d'un onglet détaché s'y alignent.
     /// </summary>
-    internal static float MessagesTextLeft => MathF.Round(EdgeMargin * S);
+    internal static float MessagesTextLeft => MathF.Round(Tip.R(EdgeMargin));
 
     /// <summary>Le même panneau, placé en coordonnées d'écran (aperçu des réglages).</summary>
     internal static void DrawMessagesPanelAt(MessageList list, ChatFeed feed, Vector2 min, Vector2 max, float opacity)
@@ -254,27 +236,15 @@ public sealed partial class ChatWindow : Window, IDisposable
         list.Draw(feed, new Vector2(MathF.Max(max.X - min.X, 10f), MathF.Max(max.Y - min.Y - 2f, 10f)));
     }
 
-    /// <summary>
-    /// Taille des icônes du chat : 90 % de leur taille native, arrondie au pixel comme dans les HUD des autres
-    /// plugins, pour que toutes les icônes d'en-tête aient exactement la même taille.
-    /// </summary>
-    internal static float IconScale
+    /// <summary>Dessin réel de la roue des réglages à la taille des icônes d'en-tête : la référence des autres.</summary>
+    private static Vector2 CogSize
     {
         get
         {
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-            {
-                var native = ImGui.GetFontSize();
-                return native > 0f ? MathF.Round(native * 0.9f) / native : 0.9f;
-            }
+            var (min, max) = Ui.IconInk(FontAwesomeIcon.Cog, Tip.HeaderIconPx);
+            return max - min;
         }
     }
-
-    /// <summary>
-    /// La même taille pour tous les boutons à icône du chat, sur un nombre entier de pixels. Les icônes réduites
-    /// gardent un bouton de la taille habituelle, plus facile à viser.
-    /// </summary>
-    internal static float IconButtonSize => MathF.Round(ImGui.GetTextLineHeight() * MathF.Max(1f, IconScale) + 8f * S);
 
     /// <summary>
     /// La croix de la police est nettement plus petite que les autres icônes : elle est tracée à la main,
@@ -282,8 +252,8 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// </summary>
     private static void DrawCloseCross(ImDrawListPtr drawList, Vector2 center, Vector4 color)
     {
-        var reach = IconDraw.IconGlyphSize(FontAwesomeIcon.Cog, IconScale).Y / 2f * 0.72f;
-        var thickness = MathF.Max(1.5f, 2f * S * MathF.Max(1f, IconScale));
+        var reach = CogSize.Y / 2f * 0.72f;
+        var thickness = MathF.Max(1.5f, Tip.R(2f));
 
         // Tracé direct : AddLine décale tout d'un demi-pixel en bas à droite, ce qui décentrait la croix.
         drawList.PathLineTo(center - new Vector2(reach, reach));
@@ -304,7 +274,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         get
         {
             var cell = MathF.Round(ImGui.GetTextLineHeight() + Tip.U(14f));
-            var ink = IconDraw.IconGlyphSize(FontAwesomeIcon.Cog, IconScale);
+            var ink = CogSize;
             var inkW = MathF.Round(ink.X);
             if ((int)(cell - inkW) % 2 != 0)
                 cell += 1f;
@@ -373,7 +343,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         if (isCross)
             DrawCloseCross(drawList, center, color);
         else
-            IconDraw.DrawIconCentered(icon, min, min + box, color, IconScale);
+            Ui.DrawIcon(drawList, icon, min + box / 2f, color, Tip.HeaderIconPx);
 
         return clicked;
     }

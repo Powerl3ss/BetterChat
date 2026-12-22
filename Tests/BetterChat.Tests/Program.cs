@@ -1160,12 +1160,12 @@ internal static class Tests
     public static void MentionsWholeWords()
     {
         var matcher = new MentionMatcher();
-        matcher.SetWords(new[] { "Maxime", " ", "raid" });
+        matcher.SetWords(new[] { "Camille", " ", "raid" });
 
-        Check(matcher.Matches("salut maxime !"), "minuscules");
-        Check(matcher.Matches("MAXIME"), "majuscules");
+        Check(matcher.Matches("salut camille !"), "minuscules");
+        Check(matcher.Matches("CAMILLE"), "majuscules");
         Check(matcher.Matches("on part en raid."), "ponctuation");
-        Check(!matcher.Matches("Maximes"), "dans un mot plus long");
+        Check(!matcher.Matches("Camilles"), "dans un mot plus long");
         Check(!matcher.Matches("braid"), "à la fin d'un mot");
         Check(!matcher.Matches("rien à signaler"), "absent");
     }

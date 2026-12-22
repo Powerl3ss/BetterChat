@@ -77,7 +77,7 @@ public sealed class SearchBar
     {
         // Comme une ligne d'en-tête : le champ à plat sur toute la largeur, la croix dans une case collée au bord droit,
         // un filet dessous.
-        var margin = EdgeMargin * S;
+        var margin = Tip.R(EdgeMargin);
         var cell = CellHeight;
         var closeX = size.X - Frame - cell;
 
@@ -95,7 +95,7 @@ public sealed class SearchBar
         using (ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero))
         using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f))
         {
-            if (ImGui.InputTextWithHint("##searchInput", "Rechercher... (de:Jean canal:CL date:hier)", ref text, 128))
+            if (ImGui.InputTextWithHint("##searchInput", "Rechercher… (de:Jean canal:CL date:hier)", ref text, 128))
                 Set(text);
         }
 

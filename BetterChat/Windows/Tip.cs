@@ -49,8 +49,19 @@ public static class Tip
     public static readonly Vector4 ThumbHover = new(0.467f, 0.463f, 0.482f, 1f);
     public static readonly Vector4 ThumbActive = Graphite;
 
+    /// <summary>Bordure d'un champ ou d'un contrôle.</summary>
+    public static readonly Vector4 Field = new(0.42f, 0.416f, 0.435f, 1f);
+
+    /// <summary>Piste d'un interrupteur allumé.</summary>
+    public static readonly Vector4 Track = ThumbHover;
+
+    /// <summary>Contour du texte et voiles posés sur le décor.</summary>
+    public static readonly Vector4 Shadow = new(0f, 0f, 0f, 1f);
+
+    /// <summary>Le décor du jeu, dans les aperçus des réglages.</summary>
+    public static readonly Vector4 Scene = new(0.24f, 0.24f, 0.26f, 1f);
+
     // Noms gardés pour le code des plugins : l'accent est désormais l'inversion claire.
-    public static Func<Vector4> AccentProvider { get; set; } = () => Mist;
     public static Vector4 Accent => Mist;
     public static readonly Vector4 Text = Mist;
     public static readonly Vector4 Dim = Graphite;
@@ -70,6 +81,26 @@ public static class Tip
     /// grandissent avec la police au lieu de garder des marges fixes.
     /// </summary>
     public static float U(float value) => MathF.Max(1f, MathF.Round(value * ImGui.GetFontSize() / 13f));
+
+    /// <summary>
+    /// Une mesure pensée pour un texte de 16 px, à l'échelle du texte affiché, sans arrondi : elle vaut exactement
+    /// <paramref name="value"/> à la taille par défaut.
+    /// </summary>
+    public static float R(float value) => value * ImGui.GetFontSize() / 16f;
+
+    /// <summary>
+    /// Taille des icônes d'en-tête et de barre d'outils : 90 % de leur taille d'origine, et elles suivent la taille du
+    /// texte. À lire avec la police du texte active.
+    /// </summary>
+    public static float HeaderIconPx
+    {
+        get
+        {
+            var text = ImGui.GetFontSize();
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+                return MathF.Round(ImGui.GetFontSize() * 0.9f * text / (16f * S));
+        }
+    }
 
     public static Vector2 Padding => new(U(12f), U(7f));
     public static Vector2 Spacing => new(U(8f), U(6f));
@@ -353,9 +384,6 @@ public static class Tip
             ImGui.TextColored(Graphite, text);
     }
 
-    /// <summary>Les aides de clic ne sont plus affichées : on les laisse à la découverte.</summary>
-    public static void Hint(string text) { }
-
     /// <summary>Ligne : icône grise (ou ambre si elle demande une action), trait « | », texte, puis un détail gris.</summary>
     public static void Line(FontAwesomeIcon icon, Vector4 iconColor, string text, string? detail = null, Vector4? color = null)
     {
@@ -387,8 +415,8 @@ public static class Tip
         }
     }
 
-    /// <summary>Ligne avec un petit carré de couleur à la place de l'icône.</summary>
-    public static void DotLine(Vector4 color, string text)
+    /// <summary>Ligne avec un petit carré de couleur à la place de l'icône, puis un détail gris.</summary>
+    public static void DotLine(Vector4 color, string text, string? detail = null)
     {
         RowRule();
         var lineH = ImGui.GetTextLineHeight();
@@ -402,6 +430,13 @@ public static class Tip
 
         Bar(middle);
         ImGui.TextColored(color, text);
+
+        if (!string.IsNullOrEmpty(detail))
+        {
+            ImGui.SameLine(0, U(6f));
+            using (Fonts.Push(false, ImGui.GetFontSize()))
+                ImGui.TextColored(Graphite, detail);
+        }
     }
 
     /// <summary>
@@ -603,6 +638,24 @@ public static class Tip
                                               ImGui.GetColorU32(Mist), text);
         menuNeeded = MathF.Max(menuNeeded, ImGui.CalcTextSize(text).X + MenuEdge * 2f + U(4f));
         menuRowAbove = false;
+    }
+
+    /// <summary>Texte gris sous le titre d'un menu, sur plusieurs lignes s'il est long (une adresse, par exemple).</summary>
+    public static void MenuNote(string text)
+    {
+        var edge = MenuEdge;
+        var pad = U(6f);
+        var width = MathF.Min(MathF.Ceiling(ImGui.CalcTextSize(text).X) + 1f, U(420f));
+        var height = ImGui.CalcTextSize(text, false, width).Y;
+        menuNeeded = MathF.Max(menuNeeded, width + edge * 2f);
+        var pos = ImGui.GetCursorPos();
+        ImGui.SetCursorPos(pos + new Vector2(edge, pad));
+        ImGui.PushTextWrapPos(pos.X + edge + width);
+        ImGui.TextColored(Graphite, text);
+        ImGui.PopTextWrapPos();
+        ImGui.SetCursorPos(pos);
+        ImGui.Dummy(new Vector2(MenuWidth, height + pad * 2f));
+        menuRowAbove = true;
     }
 
     /// <summary>Titre discret d'un groupe de lignes, en petites lettres grises.</summary>

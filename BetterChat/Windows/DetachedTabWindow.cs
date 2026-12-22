@@ -94,11 +94,10 @@ public sealed class DetachedTabWindow : Window
         if (feed == null)
             return;
 
-        using var popupPadding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(10f, 8f) * S);
-
         var font = chat.ChatFont();
         using (font != null ? font.Push() : null)
         {
+            using var popupPadding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(Tip.R(10f), Tip.R(8f)));
             var size = ImGui.GetWindowSize();
             // Même en-tête et même saisie que le chat : des cases de la hauteur de l'en-tête des HUD, plus leur filet.
             var headerH = Frame + CellHeight + 1f;
@@ -136,7 +135,7 @@ public sealed class DetachedTabWindow : Window
 
         // Le nom de l'onglet, aligné sur les messages, en Inter normale comme les titres.
         var textPos = origin + new Vector2(MessagesTextLeft, Frame + MathF.Floor((cell - ImGui.GetTextLineHeight()) / 2f));
-        drawList.PushClipRect(origin, origin + new Vector2(buttonX - 4f * S, Frame + cell), true);
+        drawList.PushClipRect(origin, origin + new Vector2(buttonX - Tip.R(4f), Frame + cell), true);
         using (Tip.Fonts.Push(true, ImGui.GetFontSize()))
             messages.DrawOutlinedText(drawList, textPos, TextMain, Tab.Name);
         drawList.PopClipRect();
@@ -153,7 +152,7 @@ public sealed class DetachedTabWindow : Window
             if (Tip.MenuItem("Remettre dans le chat", FontAwesomeIcon.SignInAlt))
                 plugin.SetDetached(Tab, false);
 
-            if (Tip.MenuItem("Exporter dans un fichier...", FontAwesomeIcon.FileExport))
+            if (Tip.MenuItem("Exporter dans un fichier…", FontAwesomeIcon.FileExport))
                 plugin.ExportFeed(feed);
 
             if (Tip.MenuItem("Options de l'onglet", FontAwesomeIcon.SlidersH))

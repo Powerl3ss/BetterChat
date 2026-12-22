@@ -9,7 +9,7 @@ Tes messages partent toujours par le chat du jeu, sur le même canal et avec les
 1. En jeu, ouvre `/xlsettings` → onglet **Expérimental** → **Dépôts de plugins personnalisés**.
 2. Ajoute cette adresse, coche la case, puis enregistre :
    ```
-   https://raw.githubusercontent.com/Powerl3ss/BetterChat/main/repo.json
+   https://raw.githubusercontent.com/Powerl3ss/Powerl3ssPlugins/main/repo.json
    ```
 3. Ouvre `/xlplugins`, cherche **BetterChat** et installe-le.
 
@@ -19,13 +19,14 @@ Si tu utilises Chat 2, désactive-le : les deux plugins se disputeraient la touc
 
 **Lire**
 - Deux présentations : moderne (le nom au-dessus de messages regroupés par auteur) ou compacte (tout sur une ligne).
-- Onglets à ta façon : chacun choisit ses canaux. Pastille de messages non lus, rouge pour une mention ou un message privé.
+- Onglets à ta façon : chacun choisit ses canaux. Nombre de messages non lus : un petit carré ambre qui garde toujours la même taille.
 - Onglets détachables : sors un onglet dans sa propre fenêtre avec sa zone de saisie, sa recherche et son propre verrou, par exemple le combat ou la compagnie libre dans un coin de l'écran.
 - Recherche dans l'onglet affiché (la loupe), par mot, joueur, canal ou date : `de:Jean canal:CL date:hier`.
 - Noms, objets, cartes, quêtes, effets, annonces de recherche de groupe et adresses web cliquables. Survoler un objet, une quête ou un effet montre ses détails, et le clic droit sur un objet ouvre son craft s'il en a un. En option, le survol d'un objet donne aussi son prix le plus bas au marché, sur ton monde et ton centre de données (demandé au site Universalis, désactivé par défaut). Une adresse s'affiche en entier avant de s'ouvrir. Les liens ajoutés par les autres plugins (« Show Death Recap »...) marchent comme dans le chat du jeu.
 - Une ligne quand la date change.
 - Messages épinglés : garde un message important en haut d'un onglet (clic droit sur le message).
 - Messages privés par personne : une pastille par joueur au-dessus de l'onglet, pour suivre chaque conversation à part.
+- En combat ou en instance, le chat peut se masquer. La touche du chat le réaffiche jusqu'à la fin.
 - Selon le contexte : en donjon, en raid ou en ville, le chat peut changer d'onglet et masquer des canaux.
 - À côté du nom, au choix comme sur les plaques du jeu : l'icône de job, le rôle (tank, soigneur, DPS) ou le statut (mentor, nouvel aventurier, absent...). Et une couleur au choix pour repérer tes amis.
 - Anti-spam : masque les messages selon des mots ou des expressions, et regroupe les messages répétés en « x3 ».
@@ -95,6 +96,7 @@ BetterChat/
 ├── images/                 logo
 └── Windows/
     ├── ChatWindow*.cs      la fenêtre de chat et ses onglets
+    ├── Tip.cs, Ui.cs       style, infobulles et menus communs à tous les plugins
     ├── ChatInputBar.cs     la zone de saisie, commune au chat et aux onglets détachés
     ├── MessageList.cs      la liste des messages, commune au chat et aux onglets détachés
     ├── DetachedTabWindow.cs un onglet dans sa propre fenêtre

@@ -28,7 +28,7 @@ jobs:
 
     - name: Download Dalamud
       run: |
-        Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip
+        Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip -MaximumRetryCount 5 -RetryIntervalSec 5
         Expand-Archive -Force latest.zip "$env:AppData\XIVLauncher\addon\Hooks\dev"
 
     - name: Read version
@@ -44,7 +44,18 @@ jobs:
         "version=$v" >> $env:GITHUB_OUTPUT
         "tag=$tag" >> $env:GITHUB_OUTPUT
         "release=$($release.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+        # La release peut exister sans que repo.json ait suivi (coupure réseau) : relancer le workflow rattrape l'oubli.
+        $listed = @(Get-Content .\repo.json -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json)[0].AssemblyVersion
+        $publish = $isMain -and ($listed -ne "$v.0")
+        "publish=$($publish.ToString().ToLower())" >> $env:GITHUB_OUTPUT
         Write-Host "Version $v - release: $release"
+
+    # Les fichiers communs à tous les plugins doivent être identiques à ceux de Powerl3ssPlugins/communs.
+    - name: Vérifier les fichiers communs
+      shell: pwsh
+      run: |
+        git clone --quiet --depth 1 https://github.com/Powerl3ss/Powerl3ssPlugins "$env:RUNNER_TEMP/commun"
+        python "$env:RUNNER_TEMP/commun/communs/verifier.py" .
 
     # La logique du chat (filtres, mise en page, historique de saisie, sauvegarde) est testée sans le jeu.
     - name: Run logic tests
@@ -52,25 +63,6 @@ jobs:
 
     - name: Build
       run: dotnet build .\BetterChat.slnx --configuration Release
-
-    # La description est obligatoire pour compiler, mais on la vide dans le plugin publié :
-    # Dalamud n'affiche alors que la ligne des commandes.
-    - name: Clear plugin description
-      shell: pwsh
-      run: |
-        $out = ".\BetterChat\bin\x64\Release\BetterChat"
-        $tmp = Join-Path $env:RUNNER_TEMP "pkg"
-        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
-        Expand-Archive "$out\latest.zip" $tmp -Force
-
-        $manifest = Get-Content "$tmp\BetterChat.json" -Raw | ConvertFrom-Json
-        $manifest.Description = ""
-        $json = $manifest | ConvertTo-Json -Depth 10
-        Set-Content "$tmp\BetterChat.json" $json -Encoding utf8
-        Set-Content "$out\BetterChat.json" $json -Encoding utf8
-
-        Remove-Item "$out\latest.zip"
-        Compress-Archive "$tmp\*" "$out\latest.zip"
 
     - name: Upload build artifact
       uses: actions/upload-artifact@v4
@@ -94,12 +86,21 @@ jobs:
         make_latest: true
 
     - name: Update repo.json (custom Dalamud repository)
-      if: steps.version.outputs.release == 'true'
+      if: steps.version.outputs.publish == 'true'
       shell: pwsh
       run: |
         git config user.name  "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        git fetch origin main
+        # Une coupure réseau ne doit pas laisser une version hors du catalogue : jusqu'à cinq essais.
+        function Retry([scriptblock]$action) {
+          foreach ($i in 1..5) {
+            & $action
+            if ($LASTEXITCODE -eq 0) { return }
+            Start-Sleep -Seconds (5 * $i)
+          }
+          throw 'Toujours en echec apres 5 essais.'
+        }
+        Retry { git fetch origin main }
         git checkout -B main origin/main
 
         $manifest = Get-Content .\BetterChat\bin\x64\Release\BetterChat\BetterChat.json -Raw | ConvertFrom-Json
@@ -115,12 +116,12 @@ jobs:
 
         git add repo.json
         git commit -m "Update repo.json for ${{ steps.version.outputs.tag }} [skip ci]"
-        git push origin main
+        Retry { git pull --rebase origin main; git push origin main }
 
     # Prévient le dépôt commun Powerl3ssPlugins pour que la nouvelle version y arrive tout de suite.
     # Un échec ici n'annule pas la publication : le passage planifié du dépôt commun prendra le relais.
     - name: Notify shared plugin repository
-      if: steps.version.outputs.release == 'true'
+      if: steps.version.outputs.publish == 'true'
       shell: pwsh
       env:
         GH_TOKEN: ${{ secrets.PLUGINS_REPO_TOKEN }}

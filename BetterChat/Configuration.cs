@@ -96,7 +96,6 @@ public class Configuration : IPluginConfiguration
     public int MemoryLines { get; set; } = 8000;
 
     // --- Couleurs ---
-    public Vector4 AccentColor { get; set; } = new(0.30f, 0.65f, 1.00f, 1.00f);
     public Vector4 SecondaryColor { get; set; } = new(0.698f, 0.698f, 0.698f, 1.00f);
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);

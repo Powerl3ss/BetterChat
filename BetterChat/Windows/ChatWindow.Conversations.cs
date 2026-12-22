@@ -15,7 +15,7 @@ public sealed partial class ChatWindow
 
     private float ConversationBarHeight() =>
         plugin.ActiveFeed.Settings.Kinds.Contains(ChatKind.TellIncoming) && plugin.Conversations.All.Count > 0
-            ? MathF.Round(ImGui.GetTextLineHeight() + 14f * S)
+            ? MathF.Round(ImGui.GetTextLineHeight() + Tip.R(14f))
             : 0f;
 
     private void DrawConversationBar(Vector2 size, float top, float height)
@@ -31,10 +31,10 @@ public sealed partial class ChatWindow
         var thickness = MathF.Max(1f, MathF.Round(S));
         ImGui.GetWindowDrawList().AddRectFilled(origin + new Vector2(0f, top + height - thickness), origin + new Vector2(size.X, top + height), Col(Line));
 
-        var pillH = MathF.Round(ImGui.GetTextLineHeight() + 6f * S);
+        var pillH = MathF.Round(ImGui.GetTextLineHeight() + Tip.R(6f));
         var y = MathF.Round(top + (height - pillH) / 2f);
-        var x = EdgeMargin * S;
-        var limit = size.X - EdgeMargin * S;
+        var x = Tip.R(EdgeMargin);
+        var limit = size.X - Tip.R(EdgeMargin);
 
         if (DrawConversationPill("##allTells", "Tous", null, feed.Partner == null, ref x, y, pillH, limit))
             feed.SetPartner(null);
@@ -60,10 +60,10 @@ public sealed partial class ChatWindow
     private bool DrawConversationPill(string id, string label, TellConversation? conversation, bool selected, ref float x, float y, float height, float limit)
     {
         var lineH = ImGui.GetTextLineHeight();
-        var padX = 9f * S;
+        var padX = Tip.R(9f);
         var badge = conversation is { Unread: > 0 } ? (conversation.Unread > 9 ? "9+" : conversation.Unread.ToString()) : null;
         var labelW = Measure(label);
-        var width = MathF.Ceiling(labelW + padX * 2f + (badge != null ? 6f * S + BadgeSide : 0f));
+        var width = MathF.Ceiling(labelW + padX * 2f + (badge != null ? Tip.R(6f) + BadgeSide : 0f));
         if (x + width > limit)
         {
             x = limit;
@@ -91,7 +91,7 @@ public sealed partial class ChatWindow
         else
             DrawOutlinedText(drawList, new Vector2(min.X + padX, textY), TextMain, label);
         if (badge != null)
-            DrawBadge(badge, new Vector2(min.X + padX + labelW + 6f * S, textY + Tip.CapMiddle() - BadgeSide / 2f));
+            DrawBadge(badge, new Vector2(min.X + padX + labelW + Tip.R(6f), textY + Tip.CapMiddle() - BadgeSide / 2f));
 
         if (conversation != null && hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
         {
@@ -99,7 +99,7 @@ public sealed partial class ChatWindow
             ImGui.OpenPopup(ConversationMenu);
         }
 
-        x += width + 6f * S;
+        x += width + Tip.R(6f);
         return clicked;
     }
 

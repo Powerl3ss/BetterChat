@@ -119,7 +119,7 @@ public sealed class MessageList
         // Les messages épinglés passent au-dessus de la liste.
         if (feed.Settings.Pinned.Count > 0)
         {
-            var barH = MathF.Round(ImGui.GetTextLineHeight() + 12f * S);
+            var barH = MathF.Round(ImGui.GetTextLineHeight() + Tip.R(12f));
             DrawPinnedBar(feed, size.X, barH);
             size.Y = MathF.Max(size.Y - barH, 10f);
         }
@@ -131,7 +131,7 @@ public sealed class MessageList
         lineHeight = ImGui.GetTextLineHeight();
 
         var scrollbar = ImGui.GetStyle().ScrollbarSize;
-        textLeft = EdgeMargin * S;
+        textLeft = Tip.R(EdgeMargin);
         textWidth = MathF.Max(size.X - textLeft * 2f - scrollbar, 40f);
 
         PrepareStack(feed);
@@ -149,7 +149,7 @@ public sealed class MessageList
 
         // Collé en bas, la position vient directement du calcul : ImGui applique le défilement et la nouvelle hauteur
         // de la liste avec une image de retard, ce qui faisait sautiller les messages quand elle change de taille.
-        var paddingTop = ListPaddingTop * S;
+        var paddingTop = Tip.R(ListPaddingTop);
         var scrollY = stickToBottom || scrollToBottom ? MathF.Max(ContentHeight - size.Y, 0f) : ImGui.GetScrollY();
         var windowPos = ImGui.GetWindowPos();
         var origin = new Vector2(windowPos.X, windowPos.Y - scrollY + paddingTop);
@@ -178,7 +178,7 @@ public sealed class MessageList
         ScrollWhileSelecting(size);
     }
 
-    private float ContentHeight => stack.Total + (ListPaddingTop + ListPaddingBottom) * S;
+    private float ContentHeight => stack.Total + Tip.R(ListPaddingTop + ListPaddingBottom);
 
     private void DrawEmptyState(Vector2 size, ChatFeed feed)
     {
@@ -189,12 +189,12 @@ public sealed class MessageList
 
     // ------------------------------------------------------------ Mise en page
 
-    private float SeparatorHeight => MathF.Round(lineHeight + 8f * S);
+    private float SeparatorHeight => MathF.Round(lineHeight + Tip.R(8f));
 
     private void PrepareStack(ChatFeed feed)
     {
         // Présentation moderne : l'heure a sa colonne à gauche, et tous les textes commencent au même endroit.
-        timeColumn = Cfg.Style == ChatStyle.Modern && Cfg.ShowTimestamps ? MathF.Ceiling(Measure("00:00") + 6f * S) : 0f;
+        timeColumn = Cfg.Style == ChatStyle.Modern && Cfg.ShowTimestamps ? MathF.Ceiling(Measure("00:00") + Tip.R(6f)) : 0f;
 
         var key = HashCode.Combine(MathF.Round(textWidth), lineHeight, Cfg.Style, Cfg.ShowTimestamps, Cfg.ShowChannelTags, Cfg.SecondaryColor,
                                    HashCode.Combine(Cfg.NameIcon, Cfg.JobIconHeight, Cfg.MessageSpacing), Cfg.ShowSeparators);
@@ -265,7 +265,7 @@ public sealed class MessageList
 
         var layout = new LineLayout { Key = layoutKey, ShowsTime = showsTime };
         layout.Spans = DisplaySpans(line, layout);
-        layout.Text = TextLayout.Wrap(layout.Spans, textWidth - timeColumn, Measure, 0f, Cfg.Style == ChatStyle.Compact ? 12f * S : 0f);
+        layout.Text = TextLayout.Wrap(layout.Spans, textWidth - timeColumn, Measure, 0f, Cfg.Style == ChatStyle.Compact ? Tip.R(12f) : 0f);
         layouts.AddOrUpdate(line, layout);
         return layout;
     }
@@ -389,7 +389,7 @@ public sealed class MessageList
             // Une mention demande une réponse : ambre, la seule couleur du style.
             var mark = line.Mentioned ? Tip.Amber : plugin.Colors.Of(line.Kind);
             drawList.AddRectFilled(rowMin, rowMax, Col(mark with { W = 0.10f }));
-            drawList.AddRectFilled(rowMin, new Vector2(rowMin.X + 3f * S, rowMax.Y), Col(mark with { W = 0.85f }));
+            drawList.AddRectFilled(rowMin, new Vector2(rowMin.X + Tip.R(3f), rowMax.Y), Col(mark with { W = 0.85f }));
         }
 
         var header = headers[index];
@@ -433,7 +433,7 @@ public sealed class MessageList
         var textX = MathF.Round(left + (textWidth - width) / 2f);
         var textY = MathF.Round(top + (SeparatorHeight - lineHeight) / 2f);
         var lineY = MathF.Round(top + SeparatorHeight / 2f);
-        var gap = 8f * S;
+        var gap = Tip.R(8f);
         var thickness = MathF.Max(1f, MathF.Round(S));
         var lineColor = Col(color with { W = 0.45f });
 
@@ -455,7 +455,7 @@ public sealed class MessageList
 
         var last = layout.Text.Runs[^1];
         var text = $"x{count}";
-        var x = MathF.Min(last.X + last.Width + 6f * S, textWidth - timeColumn - Measure(text));
+        var x = MathF.Min(last.X + last.Width + Tip.R(6f), textWidth - timeColumn - Measure(text));
         DrawOutlinedText(drawList, pos + new Vector2(x, last.Line * lineHeight), Cfg.SecondaryColor, text);
     }
 
@@ -485,7 +485,7 @@ public sealed class MessageList
     // La case réservée à l'icône : les noms commencent au même endroit, quelle que soit la forme du dessin.
     private float JobIconSize => MathF.Max(MathF.Round(lineHeight * Cfg.JobIconHeight / 100f), 1f);
 
-    private float JobIconAdvance => JobIconSize + MathF.Round(4f * S);
+    private float JobIconAdvance => JobIconSize + MathF.Round(Tip.R(4f));
 
     /// <summary>
     /// L'icône de job, à la hauteur du texte écrit en <paramref name="textPos"/>. C'est son dessin qui est placé, sans
@@ -571,17 +571,17 @@ public sealed class MessageList
         }
 
         // Le canal, plus discret.
-        x += 8f * S;
+        x += Tip.R(8f);
         if (Cfg.ShowChannelTags)
         {
             var tag = ChatKinds.Info(line.Kind).Tag;
             var tagW = Measure(tag);
-            var pillMin = new Vector2(x, pos.Y + 1f * S);
-            var pillMax = new Vector2(x + tagW + 10f * S, pos.Y + lineHeight - 1f * S);
+            var pillMin = new Vector2(x, pos.Y + Tip.R(1f));
+            var pillMax = new Vector2(x + tagW + Tip.R(10f), pos.Y + lineHeight - Tip.R(1f));
             // Comme avant : un fond très léger de la couleur du canal, avec un filet de la même couleur.
             drawList.AddRectFilled(pillMin, pillMax, Col(channel with { W = 0.14f }));
             drawList.AddRect(pillMin, pillMax, Col(channel with { W = 0.45f }), 0f, ImDrawFlags.None, 1f);
-            DrawOutlinedText(drawList, new Vector2(x + 5f * S, pos.Y), channel, tag);
+            DrawOutlinedText(drawList, new Vector2(x + Tip.R(5f), pos.Y), channel, tag);
         }
     }
 
@@ -672,21 +672,7 @@ public sealed class MessageList
     /// <summary>Texte avec un contour : 8 copies sombres décalées, dessinées dessous. Il reste lisible sans fond.</summary>
     internal void DrawOutlinedText(ImDrawListPtr drawList, Vector2 pos, Vector4 color, string text)
     {
-        if (Cfg.TextOutline && Cfg.OutlineStrength > 0f)
-        {
-            var shadow = Col(new Vector4(0f, 0f, 0f, Math.Clamp(Cfg.OutlineStrength, 0f, 1f) * color.W));
-            var t = MathF.Max(1f, S);
-            for (var dx = -1; dx <= 1; dx++)
-            {
-                for (var dy = -1; dy <= 1; dy++)
-                {
-                    if (dx != 0 || dy != 0)
-                        drawList.AddText(pos + new Vector2(dx * t, dy * t), shadow, text);
-                }
-            }
-        }
-
-        drawList.AddText(pos, Col(color), text);
+        Ui.Outlined(drawList, pos, color, text, Cfg.TextOutline ? Cfg.OutlineStrength : 0f);
     }
 
     // ------------------------------------------------------------ Messages épinglés
@@ -709,23 +695,23 @@ public sealed class MessageList
         var drawList = ImGui.GetWindowDrawList();
         var thickness = MathF.Max(1f, MathF.Round(S));
         drawList.AddRectFilled(min, max, Col(Accent with { W = hovered ? 0.16f : 0.10f }));
-        drawList.AddRectFilled(min, new Vector2(min.X + 3f * S, max.Y), Col(Accent with { W = 0.85f }));
+        drawList.AddRectFilled(min, new Vector2(min.X + Tip.R(3f), max.Y), Col(Accent with { W = 0.85f }));
         drawList.AddRectFilled(new Vector2(min.X, max.Y - thickness), max, Col(Line));
 
         var lineH = ImGui.GetTextLineHeight();
-        var left = min.X + EdgeMargin * S;
-        var right = max.X - EdgeMargin * S;
+        var left = min.X + Tip.R(EdgeMargin);
+        var right = max.X - Tip.R(EdgeMargin);
         var textY = MathF.Round(min.Y + (height - lineH) / 2f);
 
-        IconDraw.DrawIconCentered(FontAwesomeIcon.Thumbtack, new Vector2(left, min.Y), new Vector2(left + lineH, max.Y), Accent);
-        left += lineH + 6f * S;
+        Ui.DrawIcon(drawList, FontAwesomeIcon.Thumbtack, new Vector2(left + lineH / 2f, (min.Y + max.Y) / 2f), Accent, MathF.Round(Ui.NativeIconPx() * ImGui.GetFontSize() / (16f * S)));
+        left += lineH + Tip.R(6f);
 
         if (pins.Count > 1)
         {
             var counter = $"{pinnedIndex + 1}/{pins.Count}";
             right -= Measure(counter);
             DrawOutlinedText(drawList, new Vector2(right, textY), Cfg.SecondaryColor, counter);
-            right -= 8f * S;
+            right -= Tip.R(8f);
         }
 
         DrawOutlinedText(drawList, new Vector2(left, textY), plugin.Colors.Of(pin.Kind), Fit(pin.CopyText, right - left));
@@ -775,13 +761,13 @@ public sealed class MessageList
         while (low < high)
         {
             var middle = (low + high + 1) / 2;
-            if (ImGui.CalcTextSize(text[..middle] + "...").X <= width)
+            if (ImGui.CalcTextSize(text[..middle] + "…").X <= width)
                 low = middle;
             else
                 high = middle - 1;
         }
 
-        return text[..low].TrimEnd() + "...";
+        return text[..low].TrimEnd() + "…";
     }
 
     // ------------------------------------------------------------ Sélection à la souris
@@ -1009,7 +995,7 @@ public sealed class MessageList
         var icon = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(item.Value.Icon));
         if (icon.TryGetWrap(out var wrap, out _) && wrap != null)
         {
-            var iconSize = 40f * S;
+            var iconSize = Tip.R(40f);
             iconBottom = start.Y + iconSize;
             ImGui.Image(wrap.Handle, new Vector2(iconSize, iconSize));
 
@@ -1046,7 +1032,7 @@ public sealed class MessageList
 
         if (quote == null)
         {
-            Tip.Note(state == MarketState.Failed ? "Prix du marché indisponibles" : "Prix du marché : chargement...");
+            Tip.Note(state == MarketState.Failed ? "Prix du marché indisponibles" : "Prix du marché : chargement…");
             return;
         }
 
@@ -1081,7 +1067,6 @@ public sealed class MessageList
         if (level > 0)
             Tip.Note($"Niveau {level}");
 
-        Tip.Hint("Clic : copier le nom");
     }
 
     private static void DrawStatusTooltip(uint statusId)
@@ -1096,16 +1081,15 @@ public sealed class MessageList
         if (icon.TryGetWrap(out var wrap, out _) && wrap != null)
         {
             // Les icônes d'effet sont plus hautes que larges.
-            ImGui.Image(wrap.Handle, new Vector2(24f, 32f) * S);
+            ImGui.Image(wrap.Handle, new Vector2(Tip.R(24f), Tip.R(32f)));
             ImGui.SameLine();
         }
 
         ImGui.BeginGroup();
         Tip.Title(status.Value.Name.ExtractText());
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + 280f * S);
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + Tip.R(280f));
         ImGui.TextUnformatted(status.Value.Description.ExtractText());
         ImGui.PopTextWrapPos();
-        Tip.Hint("Clic : copier le nom");
         ImGui.EndGroup();
     }
 
@@ -1245,30 +1229,49 @@ public sealed class MessageList
 
     private void DrawPlayerColorPopup()
     {
-        using var popupStyle = Tip.PushPopupStyle();
-        if (!ImGui.BeginPopup("##playerColor"))
-            return;
-
-        Tip.Title(colorPlayer);
-        Tip.MenuSeparator();
-
-        var current = Cfg.PlayerColors.TryGetValue(colorPlayer, out var chosen) ? chosen : Accent;
-        var color = new Vector3(current.X, current.Y, current.Z);
-        const ImGuiColorEditFlags Flags = ImGuiColorEditFlags.NoSidePreview | ImGuiColorEditFlags.NoSmallPreview | ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel;
-        ImGui.SetNextItemWidth(180f * S);
-        if (ImGui.ColorPicker3("##pick", ref color, Flags))
-            plugin.SetPlayerColor(colorPlayer, new Vector4(color, 1f), save: false);
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            Cfg.Save();
-
-        if (Cfg.PlayerColors.ContainsKey(colorPlayer) && ImGui.Button("Retirer la couleur"))
+        if (Tip.BeginMenu("##playerColor"))
         {
-            plugin.RemovePlayerColor(colorPlayer);
-            ImGui.CloseCurrentPopup();
+            Tip.MenuTitle(colorPlayer);
+            Tip.MenuSeparator();
+
+            var current = Cfg.PlayerColors.TryGetValue(colorPlayer, out var chosen) ? chosen : Accent;
+            var color = new Vector3(current.X, current.Y, current.Z);
+            const ImGuiColorEditFlags Flags = ImGuiColorEditFlags.NoSidePreview | ImGuiColorEditFlags.NoSmallPreview | ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel;
+            var edge = Tip.U(12f);
+            ImGui.SetCursorPos(ImGui.GetCursorPos() + new Vector2(edge, edge));
+            ImGui.SetNextItemWidth(Tip.R(180f));
+            if (ImGui.ColorPicker3("##pick", ref color, Flags))
+                plugin.SetPlayerColor(colorPlayer, new Vector4(color, 1f), save: false);
+            if (ImGui.IsItemDeactivatedAfterEdit())
+                Cfg.Save();
+            ImGui.Dummy(new Vector2(1f, edge));
+
+            if (Cfg.PlayerColors.ContainsKey(colorPlayer))
+            {
+                Tip.MenuSeparator();
+                if (Tip.MenuItem("Retirer la couleur", FontAwesomeIcon.Times, danger: true))
+                    confirmColorRemoval = true;
+            }
+
+            Tip.EndMenu();
         }
 
-        ImGui.EndPopup();
+        // Retirer passe par une confirmation, comme toutes les suppressions.
+        if (confirmColorRemoval)
+        {
+            confirmColorRemoval = false;
+            ImGui.OpenPopup("##removeColor");
+        }
+
+        if (!Tip.BeginMenu("##removeColor"))
+            return;
+        if (Tip.MenuItem($"Retirer la couleur de {colorPlayer}", FontAwesomeIcon.TrashAlt, danger: true))
+            plugin.RemovePlayerColor(colorPlayer);
+        Tip.MenuItem("Annuler", FontAwesomeIcon.Times);
+        Tip.EndMenu();
     }
+
+    private bool confirmColorRemoval;
 
     private void DrawPlayerActions(ChatLink player)
     {
@@ -1307,33 +1310,19 @@ public sealed class MessageList
     /// <summary>Un lien dans le chat peut mener n'importe où : l'adresse s'affiche en entier avant de l'ouvrir.</summary>
     private void DrawUrlConfirm()
     {
-        using var popupStyle = Tip.PushPopupStyle();
-        if (!ImGui.BeginPopup("##urlConfirm"))
+        if (!Tip.BeginMenu("##urlConfirm"))
             return;
 
         var url = pendingUrl?.Text ?? string.Empty;
-        ImGui.TextUnformatted("Ouvrir ce lien dans ton navigateur ?");
-        ImGui.TextColored(TextDim, url);
-        ImGui.Dummy(new Vector2(0f, 2f * S));
-
-        if (ImGui.Button("Ouvrir"))
-        {
+        Tip.MenuTitle("Ouvrir ce lien dans le navigateur ?");
+        Tip.MenuSeparator();
+        Tip.MenuNote(url);
+        if (Tip.MenuItem("Ouvrir le lien", FontAwesomeIcon.ExternalLinkAlt))
             Util.OpenLink(url);
-            ImGui.CloseCurrentPopup();
-        }
-
-        ImGui.SameLine();
-        if (ImGui.Button("Copier"))
-        {
+        if (Tip.MenuItem("Copier le lien", FontAwesomeIcon.Copy))
             ImGui.SetClipboardText(url);
-            ImGui.CloseCurrentPopup();
-        }
-
-        ImGui.SameLine();
-        if (ImGui.Button("Annuler"))
-            ImGui.CloseCurrentPopup();
-
-        ImGui.EndPopup();
+        Tip.MenuItem("Annuler", FontAwesomeIcon.Times);
+        Tip.EndMenu();
     }
 
     // ------------------------------------------------------------ Défilement
@@ -1401,7 +1390,7 @@ public sealed class MessageList
     /// <summary>Flèche tracée à la main, à la hauteur des chiffres du texte à côté d'elle.</summary>
     private static void DrawDownArrow(ImDrawListPtr drawList, float left, float top, float width, float height, Vector4 color)
     {
-        var thickness = MathF.Max(2f, 2f * S);
+        var thickness = MathF.Max(2f, Tip.R(2f));
         var centerX = left + width / 2f;
 
         // La pointe s'arrête un pixel plus haut : l'épaisseur du trait la prolonge jusqu'au bas de la flèche.
@@ -1442,7 +1431,7 @@ public sealed class MessageList
 
         var paddingX = Tip.Padding.X;
         var paddingY = Tip.Padding.Y;
-        var gap = MathF.Round(6f * S);
+        var gap = MathF.Round(Tip.R(6f));
 
         // La hauteur des chiffres dans cette police, mesurée en jeu : 9 pixels pour 16. Largeur paire : la tige, sur
         // deux pixels d'épaisseur, tombe alors pile sur la grille et reste nette.
@@ -1454,8 +1443,8 @@ public sealed class MessageList
             MathF.Round(cellHeight) + paddingY * 2f);
 
         var windowPos = ImGui.GetWindowPos();
-        var rest = windowPos + new Vector2((size.X - pillSize.X) / 2f, size.Y - pillSize.Y - 10f * S);
-        var min = new Vector2(MathF.Round(rest.X), MathF.Round(rest.Y + (1f - jumpReveal) * 8f * S));
+        var rest = windowPos + new Vector2((size.X - pillSize.X) / 2f, size.Y - pillSize.Y - Tip.R(10f));
+        var min = new Vector2(MathF.Round(rest.X), MathF.Round(rest.Y + (1f - jumpReveal) * Tip.R(8f)));
         var max = min + pillSize;
 
         jumpButtonMin = min;
