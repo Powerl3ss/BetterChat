@@ -25,6 +25,8 @@ public class Configuration : IPluginConfiguration
     public bool ChatVisible { get; set; } = true;
     public bool HideNativeChat { get; set; } = true;
     public bool Locked { get; set; } = false;
+    public bool HideInCombat { get; set; }
+    public bool HideInDuty { get; set; }
     public float WindowOpacity { get; set; } = 0.97f;
 
     // --- Apparence commune aux plugins (voir SharedLook) ---
@@ -96,9 +98,6 @@ public class Configuration : IPluginConfiguration
     // --- Couleurs ---
     public Vector4 AccentColor { get; set; } = new(0.30f, 0.65f, 1.00f, 1.00f);
     public Vector4 SecondaryColor { get; set; } = new(0.698f, 0.698f, 0.698f, 1.00f);
-
-    // --- Fenêtre de réglages ---
-    public float SettingsOpacity { get; set; } = 0.97f;
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
 }

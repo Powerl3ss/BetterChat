@@ -19,7 +19,6 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
     private Configuration Cfg => plugin.Configuration;
 
     protected override IReadOnlyList<string> Tabs { get; } = new[] { "Chat", "Onglets", "Contexte", "Alertes", "Joueurs", "Apparence" };
-    protected override float Opacity => Cfg.SettingsOpacity;
 
     /// <summary>Ouvre directement les onglets, sur celui qui est affiché.</summary>
     public void ShowTabsPage()
@@ -53,6 +52,17 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
             if (v != Cfg.ChatVisible) plugin.ToggleChat();
         });
         Toggle("Masquer le chat du jeu", "Désactivé, les deux chats sont affichés côte à côte.", Cfg.HideNativeChat, D.HideNativeChat, v => Cfg.HideNativeChat = v);
+        Toggle("Verrouiller la position", "Le chat ne se déplace plus et ne change plus de taille. Aussi avec /bchat lock.", Cfg.Locked, D.Locked, v => Cfg.Locked = v);
+        Command("Position", "Ramène le chat à sa place de départ, s'il a disparu hors de l'écran.", "Replacer", () =>
+        {
+            plugin.ResetChatPosition();
+            Say("Chat replacé.");
+        });
+
+        Group("Visibilité");
+        Several("Masquer quand", "Plusieurs choix possibles. La touche du chat le réaffiche jusqu'à la fin du combat ou de l'instance.",
+                ("En combat", Cfg.HideInCombat, D.HideInCombat, v => Cfg.HideInCombat = v),
+                ("En instance", Cfg.HideInDuty, D.HideInDuty, v => Cfg.HideInDuty = v));
 
         Group("Saisie");
         Toggle("Garder le focus après l'envoi", "Pour enchaîner les messages. Désactivé, le jeu reprend le clavier.", Cfg.KeepFocusAfterSend, D.KeepFocusAfterSend, v => Cfg.KeepFocusAfterSend = v);
@@ -445,7 +455,6 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
 
         Group("Fond");
         Percent("Opacité", "À 0, le fond du chat disparaît complètement.", Cfg.WindowOpacity, D.WindowOpacity, 0f, 100f, v => look.Current = look.Current with { Opacity = v });
-        Percent("Opacité des réglages", "Pour cette fenêtre. À 0, seul son contenu reste visible.", Cfg.SettingsOpacity, D.SettingsOpacity, 0f, 100f, v => Cfg.SettingsOpacity = v);
 
         Group("Texte");
         Slider("Taille", "La taille du texte du chat.", Cfg.FontSize, D.FontSize, 10f, 36f, 1f, " px", v => look.Current = look.Current with { FontSize = v });

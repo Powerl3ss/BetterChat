@@ -80,11 +80,16 @@ public sealed partial class ChatWindow : Window, IDisposable
 
     public void Dispose() { }
 
+    private bool resetPosition;
+
+    /// <summary>Ramène la fenêtre à sa place de départ à la prochaine image.</summary>
+    internal void ResetPosition() => resetPosition = true;
+
     /// <summary>Le joueur a appuyé sur la touche qui ouvre le chat : la saisie de la fenêtre principale la reçoit.</summary>
     /// <summary>La touche du chat : elle réaffiche aussi le chat s'il était masqué par le bouton de l'en-tête.</summary>
     public void OnGameActivated(string? text)
     {
-        plugin.ChatCollapsed = false;
+        plugin.WakeChat();
         input.OnGameActivated(text);
     }
 
@@ -101,7 +106,7 @@ public sealed partial class ChatWindow : Window, IDisposable
 
     public override bool DrawConditions()
     {
-        if (Plugin.CurrentCharacterId != 0 && !HiddenByGame && !plugin.ChatCollapsed)
+        if (Plugin.CurrentCharacterId != 0 && !HiddenByGame && !plugin.ChatCollapsed && !plugin.HiddenByRule)
             return true;
 
         input.ReleaseFocus();
@@ -112,7 +117,8 @@ public sealed partial class ChatWindow : Window, IDisposable
     {
         var viewport = ImGuiHelpers.MainViewport;
         var defaultPos = viewport.Pos + new Vector2(24f * S, viewport.Size.Y - 340f * S);
-        ImGui.SetNextWindowPos(defaultPos, ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowPos(defaultPos, resetPosition ? ImGuiCond.Always : ImGuiCond.FirstUseEver);
+        resetPosition = false;
 
         Flags = BaseFlags;
         if (Cfg.Locked)

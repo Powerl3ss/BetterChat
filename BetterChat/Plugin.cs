@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Dalamud.Game.Chat;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.Command;
 using Dalamud.Interface.ImGuiFileDialog;
@@ -153,7 +154,6 @@ public sealed class Plugin : IDalamudPlugin
         // choisie par le joueur ne change pas.
         if (Configuration.Theme < 1)
         {
-            Configuration.SettingsOpacity = 0.97f;
             if (Vector4.Distance(Configuration.SecondaryColor, new Vector4(0.60f, 0.64f, 0.72f, 1f)) < 0.01f)
                 Configuration.SecondaryColor = BetterChat.Windows.Tip.Graphite;
         }
@@ -183,12 +183,12 @@ public sealed class Plugin : IDalamudPlugin
 
         Game.Activated += chatWindow.OnGameActivated;
         // Masqué par le bouton de l'en-tête, le chat reprend quand même la touche Entrée : elle le réaffiche.
-        Game.CanTakeActivation = () => (chatWindow.IsShownNow || (ChatCollapsed && chatWindow.IsOpen)) && !ChatWindow.HiddenByGame;
+        Game.CanTakeActivation = () => (chatWindow.IsShownNow || ((ChatCollapsed || HiddenByRule) && chatWindow.IsOpen)) && !ChatWindow.HiddenByGame;
         Game.BlockActivation = () => ChatWindow.HiddenByGame;
 
         var commandInfo = new CommandInfo(OnCommand)
         {
-            HelpMessage = "Affiche/masque le chat. « /bchat config » : réglages.",
+            HelpMessage = "Affiche/masque le chat. « /bchat config » : réglages. « /bchat lock » : verrouille la position.",
         };
         CommandManager.AddHandler(CommandName, commandInfo);
         CommandManager.AddHandler(LongCommandName, new CommandInfo(OnCommand) { HelpMessage = "Comme /bchat.", ShowInHelp = false });
@@ -240,16 +240,23 @@ public sealed class Plugin : IDalamudPlugin
         switch (args.Trim().ToLowerInvariant())
         {
             case "config":
+            case "reglages":
+            case "réglages":
             case "settings":
                 ToggleConfigUi();
+                break;
+            case "lock":
+            case "verrou":
+                Configuration.Locked = !Configuration.Locked;
+                Configuration.Save();
                 break;
             case "debug":
                 Print(DiagnosticLine());
                 break;
             default:
                 // Masqué par le bouton de l'en-tête : /bchat le réaffiche au lieu de rendre la main au chat du jeu.
-                if (ChatCollapsed && Configuration.ChatVisible)
-                    ChatCollapsed = false;
+                if ((ChatCollapsed || HiddenByRule) && Configuration.ChatVisible)
+                    WakeChat();
                 else
                     ToggleChat();
                 break;
@@ -772,6 +779,34 @@ public sealed class Plugin : IDalamudPlugin
     /// /bchat le réaffichent. Pas enregistré : au prochain lancement, le chat est là.
     /// </summary>
     public bool ChatCollapsed { get; set; }
+
+    // Le joueur a réaffiché le chat alors qu'un réglage le masquait : il reste jusqu'à la fin du combat ou de l'instance.
+    private bool awake;
+
+    /// <summary>Masqué par le réglage « Masquer quand », en combat ou en instance.</summary>
+    public bool HiddenByRule
+    {
+        get
+        {
+            var hide = (Configuration.HideInCombat && Condition[ConditionFlag.InCombat]) || (Configuration.HideInDuty && InDuty);
+            if (!hide) awake = false;
+            return hide && !awake;
+        }
+    }
+
+    private static bool InDuty =>
+        Condition[ConditionFlag.BoundByDuty] ||
+        Condition[ConditionFlag.BoundByDuty56] ||
+        Condition[ConditionFlag.BoundByDuty95];
+
+    /// <summary>Réaffiche le chat, qu'il soit masqué par le bouton de l'en-tête ou par un réglage.</summary>
+    public void WakeChat()
+    {
+        ChatCollapsed = false;
+        awake = true;
+    }
+
+    internal void ResetChatPosition() => chatWindow.ResetPosition();
 
     public void ToggleChat()
     {

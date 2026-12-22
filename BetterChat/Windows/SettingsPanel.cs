@@ -78,9 +78,6 @@ internal abstract class SettingsPanel : Window, IDisposable
     /// <summary>L'onglet règle le HUD : au survol d'une de ses lignes, le contour du HUD passe en ambre.</summary>
     protected virtual bool AffectsHud(int index) => false;
 
-    /// <summary>Opacité du fond de la fenêtre de réglages.</summary>
-    protected virtual float Opacity => 0.97f;
-
     // ------------------------------------------------------------------ État
 
     private Pass pass = Pass.Draw;
@@ -251,7 +248,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         windowStyle = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
                             .Push(ImGuiStyleVar.WindowRounding, 0f)
                             .Push(ImGuiStyleVar.WindowBorderSize, 1f);
-        windowColors = ImRaii.PushColor(ImGuiCol.WindowBg, Tip.Carbon with { W = Math.Clamp(Opacity, 0f, 1f) })
+        windowColors = ImRaii.PushColor(ImGuiCol.WindowBg, Tip.Background)
                              .Push(ImGuiCol.Border, Tip.Rule)
                              .Push(ImGuiCol.ResizeGrip, Tip.Mist with { W = 0.06f })
                              .Push(ImGuiCol.ResizeGripHovered, Tip.ThumbHover)

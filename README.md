@@ -55,6 +55,7 @@ Si tu utilises Chat 2, désactive-le : les deux plugins se disputeraient la touc
 |---|---|
 | `/bchat` | Affiche / masque BetterChat (masqué, le chat du jeu revient) |
 | `/bchat config` | Ouvre les réglages |
+| `/bchat lock` | Verrouille ou déverrouille la position |
 | `/bchat debug` | Affiche les compteurs de diagnostic dans le chat |
 
 `/betterchat` fonctionne aussi, si `/bchat` est déjà pris par un autre plugin.
