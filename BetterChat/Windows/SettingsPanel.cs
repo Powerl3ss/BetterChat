@@ -379,7 +379,7 @@ internal abstract class SettingsPanel : Window, IDisposable
             loadedAt = now;
             loaded.Clear();
             foreach (var plugin in pi.InstalledPlugins)
-                if (plugin.IsLoaded) loaded.Add(plugin.InternalName);
+                if (plugin.IsLoaded) loaded.Add(Short(plugin.InternalName));
             loaded.Add(self);
         }
 
@@ -404,6 +404,9 @@ internal abstract class SettingsPanel : Window, IDisposable
         }
         Fill(new Vector2(max.X, min.Y), new Vector2(max.X + 1f, max.Y), Tip.Rule);
     }
+
+    // DailyToDo est enregistré sous « Powerl3ssDailyToDo », pour ne pas se confondre avec un autre plugin.
+    private static string Short(string name) => name.StartsWith("Powerl3ss", StringComparison.Ordinal) ? name[9..] : name;
 
     private static void DrawLogo(float[][] lines, Vector2 dot, Vector2 center, Vector4 color)
     {
@@ -435,7 +438,7 @@ internal abstract class SettingsPanel : Window, IDisposable
             // Une version plus ancienne, sans cette fenêtre : ses réglages s'ouvrent à leur façon.
             try
             {
-                pi.InstalledPlugins.FirstOrDefault(p => p.IsLoaded && p.InternalName == id)?.OpenConfigUi();
+                pi.InstalledPlugins.FirstOrDefault(p => p.IsLoaded && Short(p.InternalName) == id)?.OpenConfigUi();
             }
             catch (Exception)
             {
