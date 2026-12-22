@@ -44,6 +44,11 @@ public static class Tip
     /// <summary>Voile de la ligne survolée, dans les listes et les menus.</summary>
     public static readonly Vector4 RowHover = Mist with { W = 0.13f };
 
+    /// <summary>Barres de défilement et poignées, comme dans le thème : au repos, survolées, tenues.</summary>
+    public static readonly Vector4 Thumb = Rule;
+    public static readonly Vector4 ThumbHover = new(0.467f, 0.463f, 0.482f, 1f);
+    public static readonly Vector4 ThumbActive = Graphite;
+
     // Noms gardés pour le code des plugins : l'accent est désormais l'inversion claire.
     public static Func<Vector4> AccentProvider { get; set; } = () => Mist;
     public static Vector4 Accent => Mist;

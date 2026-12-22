@@ -381,7 +381,7 @@ public sealed class MessageList
 
         var hovered = hoverable && ImGui.IsMouseHoveringRect(rowMin, rowMax, false);
         if (hovered)
-            drawList.AddRectFilled(rowMin, rowMax, Col(HoverOverlay));
+            drawList.AddRectFilled(rowMin, rowMax, Col(ChatWindow.MessageHover));
 
         // Message qui te cite ou message privé reçu : fond teinté et trait à gauche.
         if (line.Mentioned || line.Kind == ChatKind.TellIncoming)
@@ -1050,10 +1050,9 @@ public sealed class MessageList
             return;
         }
 
-        var gold = new Vector4(0.95f, 0.80f, 0.40f, 1f);
         var worldPrice = quote.WorldNq > 0 ? MarketPrices.Gils(quote.WorldNq) : quote.WorldHq > 0 ? MarketPrices.Gils(quote.WorldHq) + " (HQ)" : "aucune offre";
         var worldDetail = quote.WorldNq > 0 && quote.WorldHq > 0 ? $"HQ {MarketPrices.Gils(quote.WorldHq)}" : null;
-        Tip.Line(FontAwesomeIcon.Coins, gold, $"{quote.World} : {worldPrice}", worldDetail);
+        Tip.Line(FontAwesomeIcon.Coins, Tip.Dim, $"{quote.World} : {worldPrice}", worldDetail);
 
         if (quote.DataCenter.Length > 0)
         {
@@ -1494,7 +1493,7 @@ public sealed class MessageList
             var arrowTop = MathF.Ceiling(cellCenter - arrowHeight / 2f);
             DrawDownArrow(drawList, arrowLeft, arrowTop, arrowWidth, arrowHeight, hasNews ? Tip.Carbon : hovered ? TextMain : TextDim);
 
-            drawList.AddText(textPos, Col(hasNews ? Tip.Carbon : hovered ? TextMain : new Vector4(0.82f, 0.84f, 0.89f, 1f)), label);
+            drawList.AddText(textPos, Col(hasNews ? Tip.Carbon : hovered ? TextMain : TextDim), label);
         }
 
         if (clicked)

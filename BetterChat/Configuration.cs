@@ -25,7 +25,13 @@ public class Configuration : IPluginConfiguration
     public bool ChatVisible { get; set; } = true;
     public bool HideNativeChat { get; set; } = true;
     public bool Locked { get; set; } = false;
-    public float WindowOpacity { get; set; } = 0.82f;
+    public float WindowOpacity { get; set; } = 0.97f;
+
+    // --- Apparence commune aux plugins (voir SharedLook) ---
+    public int Theme { get; set; } // 1 : apparence du thème Carbone appliquée
+    public bool SharedLook { get; set; }
+    public long LookStamp { get; set; } // date du dernier changement, pour que le plus récent gagne
+    public bool HudBorder { get; set; } = true; // seulement transmis aux HUD
 
     // --- Messages ---
     public ChatStyle Style { get; set; } = ChatStyle.Modern;
@@ -89,7 +95,7 @@ public class Configuration : IPluginConfiguration
 
     // --- Couleurs ---
     public Vector4 AccentColor { get; set; } = new(0.30f, 0.65f, 1.00f, 1.00f);
-    public Vector4 SecondaryColor { get; set; } = new(0.60f, 0.64f, 0.72f, 1.00f);
+    public Vector4 SecondaryColor { get; set; } = new(0.698f, 0.698f, 0.698f, 1.00f);
 
     // --- Fenêtre de réglages ---
     public float SettingsOpacity { get; set; } = 0.97f;

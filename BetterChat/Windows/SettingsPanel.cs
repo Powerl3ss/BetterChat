@@ -254,8 +254,8 @@ internal abstract class SettingsPanel : Window, IDisposable
         windowColors = ImRaii.PushColor(ImGuiCol.WindowBg, Tip.Carbon with { W = Math.Clamp(Opacity, 0f, 1f) })
                              .Push(ImGuiCol.Border, Tip.Rule)
                              .Push(ImGuiCol.ResizeGrip, Tip.Mist with { W = 0.06f })
-                             .Push(ImGuiCol.ResizeGripHovered, Tip.Mist with { W = 0.4f })
-                             .Push(ImGuiCol.ResizeGripActive, Tip.Mist with { W = 0.7f });
+                             .Push(ImGuiCol.ResizeGripHovered, Tip.ThumbHover)
+                             .Push(ImGuiCol.ResizeGripActive, Tip.ThumbActive);
     }
 
     public override void PostDraw()
@@ -288,9 +288,9 @@ internal abstract class SettingsPanel : Window, IDisposable
                                  .Push(ImGuiCol.TextSelectedBg, Tip.Mist with { W = 0.25f })
                                  .Push(ImGuiCol.PopupBg, Tip.Background)
                                  .Push(ImGuiCol.ScrollbarBg, Vector4.Zero)
-                                 .Push(ImGuiCol.ScrollbarGrab, Tip.Mist with { W = 0.18f })
-                                 .Push(ImGuiCol.ScrollbarGrabHovered, Tip.Mist with { W = 0.30f })
-                                 .Push(ImGuiCol.ScrollbarGrabActive, Tip.Mist with { W = 0.5f });
+                                 .Push(ImGuiCol.ScrollbarGrab, Tip.Thumb)
+                                 .Push(ImGuiCol.ScrollbarGrabHovered, Tip.ThumbHover)
+                                 .Push(ImGuiCol.ScrollbarGrabActive, Tip.ThumbActive);
 
         Count();
         // Le contour de la fenêtre occupe un pixel : tout commence juste à l'intérieur.

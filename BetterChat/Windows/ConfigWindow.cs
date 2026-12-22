@@ -438,14 +438,19 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
         Choice("Icône à côté du nom", NameIconHelp(Cfg.NameIcon), new[] { "Aucune", "Job", "Rôle", "Statut" }, (int)Cfg.NameIcon, (int)D.NameIcon, v => Cfg.NameIcon = (NameIconKind)v);
         Slider("Taille de l'icône", "Par rapport à la hauteur du texte.", Cfg.JobIconHeight, D.JobIconHeight, 60f, 150f, 5f, " %", v => Cfg.JobIconHeight = v, Cfg.NameIcon != NameIconKind.None);
 
+        var look = plugin.Look;
+        Group("Tous les plugins");
+        Toggle("Même apparence partout", "L'opacité du fond, la taille et le contour du texte changent aussi dans DailyToDo, BigBrother et Pomme.",
+               Cfg.SharedLook, look.Share);
+
         Group("Fond");
-        Percent("Opacité", "À 0, le fond du chat disparaît complètement.", Cfg.WindowOpacity, D.WindowOpacity, 0f, 100f, v => Cfg.WindowOpacity = v);
+        Percent("Opacité", "À 0, le fond du chat disparaît complètement.", Cfg.WindowOpacity, D.WindowOpacity, 0f, 100f, v => look.Current = look.Current with { Opacity = v });
         Percent("Opacité des réglages", "Pour cette fenêtre. À 0, seul son contenu reste visible.", Cfg.SettingsOpacity, D.SettingsOpacity, 0f, 100f, v => Cfg.SettingsOpacity = v);
 
         Group("Texte");
-        Slider("Taille", "La taille du texte du chat.", Cfg.FontSize, D.FontSize, 10f, 36f, 1f, " px", v => Cfg.FontSize = v);
-        Toggle("Contour sombre", "Garde le texte lisible sur le décor, même sans fond.", Cfg.TextOutline, D.TextOutline, v => Cfg.TextOutline = v);
-        Percent("Intensité du contour", "Plus la valeur est haute, plus le texte se détache du décor.", Cfg.OutlineStrength, D.OutlineStrength, 10f, 100f, v => Cfg.OutlineStrength = v, Cfg.TextOutline);
+        Slider("Taille", "La taille du texte du chat.", Cfg.FontSize, D.FontSize, 10f, 36f, 1f, " px", v => look.Current = look.Current with { FontSize = v });
+        Toggle("Contour sombre", "Garde le texte lisible sur le décor, même sans fond.", Cfg.TextOutline, D.TextOutline, v => look.Current = look.Current with { Outline = v });
+        Percent("Intensité du contour", "Plus la valeur est haute, plus le texte se détache du décor.", Cfg.OutlineStrength, D.OutlineStrength, 10f, 100f, v => look.Current = look.Current with { Strength = v }, Cfg.TextOutline);
 
         Group("Couleurs");
         Color("Texte secondaire", "L'heure des messages, les séparateurs de date et les compteurs (« x3 », messages épinglés).", Cfg.SecondaryColor, D.SecondaryColor, true, v =>

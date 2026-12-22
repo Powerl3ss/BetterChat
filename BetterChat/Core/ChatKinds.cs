@@ -120,8 +120,8 @@ public sealed record ChatKindInfo(ChatKind Kind, string Label, string Tag, ChatS
 
 public static class ChatKinds
 {
-    private const uint White = 0xE8ECF4FF;
-    private const uint Grey = 0xB4BAC8FF;
+    private const uint White = 0xF6F8F7FF;
+    private const uint Grey = 0xB2B2B2FF;
     private const uint Red = 0xFF8A8AFF;
     private const uint Green = 0xA4E89BFF;
     private const uint Yellow = 0xFFDC82FF;

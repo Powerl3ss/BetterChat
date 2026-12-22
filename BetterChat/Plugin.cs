@@ -57,6 +57,7 @@ public sealed class Plugin : IDalamudPlugin
     public ChatLog Messages { get; } = new();
     public GameChat Game { get; }
     public ChannelColors Colors { get; }
+    internal SharedLook Look { get; }
     public ChatHistoryStore History { get; }
     public RecentTells RecentTells { get; } = new();
     public CommandSuggester Commands { get; } = new();
@@ -148,6 +149,16 @@ public sealed class Plugin : IDalamudPlugin
             Configuration.Version = 2;
         }
 
+        // Une seule fois : les couleurs du thème Carbone. Le gris bleuté d'origine devient le gris du thème ; une couleur
+        // choisie par le joueur ne change pas.
+        if (Configuration.Theme < 1)
+        {
+            Configuration.SettingsOpacity = 0.97f;
+            if (Vector4.Distance(Configuration.SecondaryColor, new Vector4(0.60f, 0.64f, 0.72f, 1f)) < 0.01f)
+                Configuration.SecondaryColor = BetterChat.Windows.Tip.Graphite;
+        }
+        Look = new SharedLook(PluginInterface, Configuration, Configuration.Save);
+
         Game = new GameChat();
         Game.AutoTranslate.Preload();
         Players = new PlayerActions();
@@ -191,6 +202,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Dispose()
     {
+        Look.Dispose();
         BetterChat.Windows.Tip.Fonts.Dispose();
         Framework.Update -= OnFrameworkUpdate;
         ChatGui.ChatMessageUnhandled -= OnChatMessage;

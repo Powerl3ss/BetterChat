@@ -24,8 +24,9 @@ public sealed partial class ChatWindow : Window, IDisposable
     // Style commun à tous les plugins (voir Tip) : carbone, clair, gris, filets ; l'ambre pour ce qui alerte.
     internal static readonly Vector4 WindowBg = Tip.Carbon;
     internal static readonly Vector4 InputBg = new(0.118f, 0.114f, 0.130f, 0.85f);
-    internal static readonly Vector4 HoverOverlay = Tip.Mist with { W = 0.06f };
-    internal static readonly Vector4 Line = Tip.Mist with { W = 0.12f };
+    internal static readonly Vector4 HoverOverlay = Tip.RowHover;
+    internal static readonly Vector4 MessageHover = Tip.Mist with { W = 0.07f };
+    internal static readonly Vector4 Line = Tip.Rule;
     internal static readonly Vector4 TextMain = Tip.Mist;
     internal static readonly Vector4 TextDim = Tip.Graphite;
     internal static readonly Vector4 Danger = Tip.Amber;
@@ -126,7 +127,6 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// <summary>L'apparence commune à la fenêtre de chat et aux onglets détachés.</summary>
     internal static void PushWindowStyle(Configuration cfg, out IDisposable style, out IDisposable colors)
     {
-        var accent = Tip.Mist;
         style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
                       .Push(ImGuiStyleVar.WindowRounding, 0f)
                       .Push(ImGuiStyleVar.WindowBorderSize, 1f)
@@ -139,12 +139,12 @@ public sealed partial class ChatWindow : Window, IDisposable
                        .Push(ImGuiCol.ChildBg, Vector4.Zero)
                        .Push(ImGuiCol.PopupBg, PopupBg)
                        .Push(ImGuiCol.ScrollbarBg, Vector4.Zero)
-                       .Push(ImGuiCol.ScrollbarGrab, Tip.Mist with { W = 0.14f })
-                       .Push(ImGuiCol.ScrollbarGrabHovered, Tip.Mist with { W = 0.24f })
-                       .Push(ImGuiCol.ScrollbarGrabActive, accent with { W = 0.6f })
-                       .Push(ImGuiCol.ResizeGrip, new Vector4(1f, 1f, 1f, 0.06f))
-                       .Push(ImGuiCol.ResizeGripHovered, accent with { W = 0.5f })
-                       .Push(ImGuiCol.ResizeGripActive, accent with { W = 0.8f });
+                       .Push(ImGuiCol.ScrollbarGrab, Tip.Thumb)
+                       .Push(ImGuiCol.ScrollbarGrabHovered, Tip.ThumbHover)
+                       .Push(ImGuiCol.ScrollbarGrabActive, Tip.ThumbActive)
+                       .Push(ImGuiCol.ResizeGrip, Tip.Mist with { W = 0.06f })
+                       .Push(ImGuiCol.ResizeGripHovered, Tip.ThumbHover)
+                       .Push(ImGuiCol.ResizeGripActive, Tip.ThumbActive);
     }
 
     public override void PostDraw()
