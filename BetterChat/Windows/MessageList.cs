@@ -717,7 +717,7 @@ public sealed class MessageList
         var right = max.X - EdgeMargin * S;
         var textY = MathF.Round(min.Y + (height - lineH) / 2f);
 
-        ConfigWindow.DrawIconCentered(FontAwesomeIcon.Thumbtack, new Vector2(left, min.Y), new Vector2(left + lineH, max.Y), Accent);
+        IconDraw.DrawIconCentered(FontAwesomeIcon.Thumbtack, new Vector2(left, min.Y), new Vector2(left + lineH, max.Y), Accent);
         left += lineH + 6f * S;
 
         if (pins.Count > 1)

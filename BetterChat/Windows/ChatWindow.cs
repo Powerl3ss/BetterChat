@@ -216,7 +216,7 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// </summary>
     internal static float RightButtonX(float windowWidth, FontAwesomeIcon icon, float buttonSize)
     {
-        var inset = (buttonSize - ConfigWindow.IconSize(icon, IconScale).X) / 2f;
+        var inset = (buttonSize - IconDraw.IconSize(icon, IconScale).X) / 2f;
         return MathF.Round(windowWidth - EdgeMargin * S + inset - buttonSize); // sur un pixel entier, comme la croix et le fond
     }
 
@@ -276,7 +276,7 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// </summary>
     private static void DrawCloseCross(ImDrawListPtr drawList, Vector2 center, Vector4 color)
     {
-        var reach = ConfigWindow.IconGlyphSize(FontAwesomeIcon.Cog, IconScale).Y / 2f * 0.72f;
+        var reach = IconDraw.IconGlyphSize(FontAwesomeIcon.Cog, IconScale).Y / 2f * 0.72f;
         var thickness = MathF.Max(1.5f, 2f * S * MathF.Max(1f, IconScale));
 
         // Tracé direct : AddLine décale tout d'un demi-pixel en bas à droite, ce qui décentrait la croix.
@@ -298,7 +298,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         get
         {
             var cell = MathF.Round(ImGui.GetTextLineHeight() + Tip.U(14f));
-            var ink = ConfigWindow.IconGlyphSize(FontAwesomeIcon.Cog, IconScale);
+            var ink = IconDraw.IconGlyphSize(FontAwesomeIcon.Cog, IconScale);
             var inkW = MathF.Round(ink.X);
             if ((int)(cell - inkW) % 2 != 0)
                 cell += 1f;
@@ -367,7 +367,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         if (isCross)
             DrawCloseCross(drawList, center, color);
         else
-            ConfigWindow.DrawIconCentered(icon, min, min + box, color, IconScale);
+            IconDraw.DrawIconCentered(icon, min, min + box, color, IconScale);
 
         return clicked;
     }

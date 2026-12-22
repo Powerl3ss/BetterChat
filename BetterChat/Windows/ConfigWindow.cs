@@ -1,319 +1,89 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Numerics;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.ManagedFontAtlas;
-using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility.Raii;
-using Dalamud.Interface.Windowing;
-using Dalamud.Utility;
 using BetterChat.Chat;
 using BetterChat.Core;
 
 namespace BetterChat.Windows;
 
-/// <summary>Roue flottante et éditeur de la rubrique sélectionnée.</summary>
-public sealed partial class ConfigWindow : Window, IDisposable
+/// <summary>Les réglages de BetterChat.</summary>
+internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", Plugin.PluginInterface, plugin.Configuration.Save)
 {
-    private enum Page { Home, Tabs, Context, Display, Alerts, Players, History }
-
-    private static readonly Page[] Sections = { Page.Home, Page.Tabs, Page.Context, Page.Display, Page.Alerts, Page.Players, Page.History };
-    private readonly Powerl3ss.Settings.SettingsDial dial = new(Plugin.PluginInterface.UiBuilder.FontAtlas,
-        (FontAwesomeIcon.Home, "Accueil"),
-        (FontAwesomeIcon.Columns, "Onglets"),
-        (FontAwesomeIcon.MapMarkedAlt, "Contexte"),
-        (FontAwesomeIcon.Palette, "Affichage"),
-        (FontAwesomeIcon.Bell, "Alertes"),
-        (FontAwesomeIcon.Users, "Joueurs"),
-        (FontAwesomeIcon.ShieldAlt, "Anti-spam"));
-
-    private readonly Plugin plugin;
+    private static readonly Configuration D = new();
+    private static readonly ChatSection[] ChatSections = Enum.GetValues<ChatSection>();
+    private readonly Plugin plugin = plugin;
     private Configuration Cfg => plugin.Configuration;
 
-    private Page page = Page.Home;
-    private int displaySection;
-    private int editedTab;
-    private string newWord = string.Empty;
-    private string newSpamWord = string.Empty;
-    private string newColorPlayer = string.Empty;
+    protected override IReadOnlyList<string> Tabs { get; } = new[] { "Chat", "Onglets", "Contexte", "Alertes", "Joueurs", "Apparence" };
+    protected override float Opacity => Cfg.SettingsOpacity;
 
-    // Styles de fenêtre poussés avant Begin (PreDraw) et retirés après End (PostDraw).
-    private IDisposable? windowStyle;
-    private IDisposable? windowColors;
-
-    public ConfigWindow(Plugin plugin)
-        : base("BetterChat | Réglages###BetterChatSettings",
-               ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar |
-               ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse)
-    {
-        this.plugin = plugin;
-        SizeCondition = ImGuiCond.Always;
-    }
-
-    // Tailles en pixels "non mis à l'échelle" (Dalamud applique l'échelle de l'interface).
-    private const float HeaderHeight = 44f;
-
-    private bool savePending;
-
-    /// <summary>Demande l'enregistrement des réglages : il est fait dès que plus rien n'est en cours de modification.</summary>
-    private void SaveSoon() => savePending = true;
-
-    private void FlushSave()
-    {
-        if (!savePending)
-            return;
-        savePending = false;
-        Cfg.Save();
-    }
-
-    public override void OnClose()
-    {
-        dial.Reset();
-        FlushSave();
-    }
-
-    public void Dispose()
-    {
-        FlushSave();
-        dial.Dispose();
-    }
-
-    /// <summary>Ouvre directement la page des onglets, sur l'onglet affiché.</summary>
+    /// <summary>Ouvre directement les onglets, sur celui qui est affiché.</summary>
     public void ShowTabsPage()
     {
-        page = Page.Tabs;
-        dial.Open(Array.IndexOf(Sections, page));
         editedTab = Cfg.ActiveTab;
+        OpenAt(1);
     }
 
-    // =================================================================== Cadre
-
-    public override void PreDraw()
+    protected override void DrawTab(int index)
     {
-        Size = new Vector2(Powerl3ss.Settings.SettingsDial.Diameter(S));
-        Flags = dial.Prepare(S);
-        windowStyle = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
-                            .Push(ImGuiStyleVar.WindowRounding, 0f)
-                            .Push(ImGuiStyleVar.WindowBorderSize, 1f);
-        windowColors = ImRaii.PushColor(ImGuiCol.WindowBg, WindowBg with { W = Math.Clamp(Cfg.SettingsOpacity, 0f, 1f) })
-                             .Push(ImGuiCol.Border, Tip.Rule);
-
-    }
-
-    public override void PostDraw()
-    {
-        // Enregistré une fois le geste fini (curseur relâché, couleur choisie, texte validé),
-        // et non à chaque image pendant qu'on fait glisser un curseur.
-        if (savePending && !ImGui.IsAnyItemActive())
-            FlushSave();
-
-        windowColors?.Dispose();
-        windowColors = null;
-        windowStyle?.Dispose();
-        windowStyle = null;
-    }
-
-    public override void Draw()
-    {
-        using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 0f)
-                                .Push(ImGuiStyleVar.GrabRounding, 0f)
-                                .Push(ImGuiStyleVar.PopupRounding, 0f)
-                                .Push(ImGuiStyleVar.ScrollbarRounding, 0f)
-                                .Push(ImGuiStyleVar.ChildRounding, 0f)
-                                .Push(ImGuiStyleVar.FrameBorderSize, 1f)
-                                .Push(ImGuiStyleVar.ScrollbarSize, 8f * S)
-                                .Push(ImGuiStyleVar.FramePadding, new Vector2(9f, 5f) * S)
-                                .Push(ImGuiStyleVar.ItemSpacing, new Vector2(8f, 8f) * S)
-                                .Push(ImGuiStyleVar.WindowPadding, new Vector2(10f, 10f) * S);
-        using var colors = ImRaii.PushColor(ImGuiCol.Text, TextMain)
-                                 .Push(ImGuiCol.TextDisabled, TextDim)
-                                 .Push(ImGuiCol.ChildBg, Vector4.Zero)
-                                 .Push(ImGuiCol.FrameBg, InputBg)
-                                 .Push(ImGuiCol.FrameBgHovered, InputBgHover)
-                                 .Push(ImGuiCol.FrameBgActive, InputBgHover)
-                                 .Push(ImGuiCol.Border, Tip.Rule)
-                                 .Push(ImGuiCol.Button, InputBg)
-                                 .Push(ImGuiCol.ButtonHovered, InputBgHover)
-                                 .Push(ImGuiCol.ButtonActive, AccentSoft)
-                                 .Push(ImGuiCol.Header, AccentSoft)
-                                 .Push(ImGuiCol.HeaderHovered, AccentSoft)
-                                 .Push(ImGuiCol.HeaderActive, AccentBorder)
-                                 .Push(ImGuiCol.CheckMark, Accent)
-                                 .Push(ImGuiCol.SliderGrab, TextMain)
-                                 .Push(ImGuiCol.SliderGrabActive, White)
-                                 .Push(ImGuiCol.PopupBg, Tip.Background)
-                                 .Push(ImGuiCol.ScrollbarBg, Vector4.Zero)
-                                 .Push(ImGuiCol.ScrollbarGrab, Tip.Mist with { W = 0.14f })
-                                 .Push(ImGuiCol.ScrollbarGrabHovered, Tip.Mist with { W = 0.24f })
-                                 .Push(ImGuiCol.ScrollbarGrabActive, AccentBorder)
-                                 .Push(ImGuiCol.Separator, Line);
-
-        // Le contenu des pages est en Inter fine, comme les HUD ; la roue garde ses propres polices.
-
-        using var interFont = Tip.Fonts.Push(true, ImGui.GetFontSize());
-
-        if (!dial.Draw("BetterChat", Array.IndexOf(Sections, page), S, Accent,
-                       i => page = Sections[i], DrawPage))
-            IsOpen = false;
-    }
-
-    private void DrawPage()
-    {
-        var pad = PanelGap;
-        pageWidth = ImGui.GetContentRegionAvail().X - 2f * pad;
-
-        // Transition : la nouvelle page apparaît en fondu en remontant légèrement.
-        var pageBefore = lastPage;
-        var appear = PageAppear();
-        if (pageBefore != page)
-            ImGui.SetScrollY(0);
-        using var fade = ImRaii.PushStyle(ImGuiStyleVar.Alpha, Math.Max(0.02f, appear) * ImGui.GetStyle().Alpha);
-
-        ImGui.SetCursorPos(new Vector2(pad, (6f + (1f - appear) * 12f) * S));
-        ImGui.BeginGroup();
-        switch (page)
+        switch (index)
         {
-            case Page.Home: DrawHomePage(); break;
-            case Page.Tabs: DrawTabsPage(); break;
-            case Page.Context: DrawContextPage(); break;
-            case Page.Display: DrawDisplayPage(); break;
-            case Page.Alerts: DrawAlertsPage(); break;
-            case Page.Players: DrawPlayersPage(); break;
-            case Page.History: DrawHistoryPage(); break;
-        }
-        // La page s'arrête au bas de son dernier élément, sans marge en plus.
-        ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X, ImGui.GetItemRectMax().Y));
-        ImGui.EndGroup();
-        DrawConfirmPopup();
-    }
-
-
-    // =================================================================== Confirmation
-
-    // Les actions qui effacent quelque chose passent par un petit menu : un clic de plus, mais jamais par erreur.
-    private string confirmLabel = string.Empty;
-    private FontAwesomeIcon confirmIcon;
-    private Action? confirmAction;
-
-    private void AskConfirm(string label, FontAwesomeIcon icon, Action action)
-    {
-        confirmLabel = label;
-        confirmIcon = icon;
-        confirmAction = action;
-        ImGui.OpenPopup("##confirm");
-    }
-
-    private void DrawConfirmPopup()
-    {
-        if (!Tip.BeginMenu("##confirm"))
-            return;
-
-        if (Tip.MenuItem(confirmLabel, confirmIcon, danger: true))
-        {
-            confirmAction?.Invoke();
-            confirmAction = null;
-        }
-
-        if (Tip.MenuItem("Annuler", FontAwesomeIcon.Times))
-            confirmAction = null;
-
-        Tip.EndMenu();
-    }
-
-    /// <summary>En bas d'une page : remet ses réglages d'origine, après confirmation.</summary>
-    private void ResetPageButton(string id, Action reset)
-    {
-        ImGui.Dummy(new Vector2(0, 4f * S));
-        const string label = "Réinitialiser cette page";
-        if (FancyButton(id, label, FontAwesomeIcon.Undo, ButtonSize(label, FontAwesomeIcon.Undo), primary: false, danger: true))
-        {
-            AskConfirm("Remettre les réglages d'origine", FontAwesomeIcon.Undo, () =>
-            {
-                reset();
-                plugin.Colors.Invalidate();
-                SaveSoon();
-            });
+            case 0: ChatPage(); break;
+            case 1: TabsPage(); break;
+            case 2: ContextPage(); break;
+            case 3: AlertsPage(); break;
+            case 4: PlayersPage(); break;
+            default: LookPage(); break;
         }
     }
 
-    // =================================================================== Accueil
+    // ------------------------------------------------------------------ Chat
 
-    private void DrawHomePage()
+    private void ChatPage()
     {
+        Group("Chat");
         if (plugin.OtherChatPluginLoaded)
+            Note("Chat 2 est actif et remplace aussi le chat du jeu : les deux se disputeraient la touche Entrée. BetterChat ne masque rien tant qu'il est chargé. Le désactiver dans /xlplugins.", true);
+        Toggle("Afficher BetterChat", "Aussi avec /bchat. Masqué, le chat du jeu revient.", Cfg.ChatVisible, D.ChatVisible, v =>
         {
-            SectionTitle("Un autre plugin de chat est actif");
-            Block(() => TextDimmed("Chat 2 remplace aussi le chat du jeu : les deux se disputeraient la touche Entrée. BetterChat ne masque rien tant qu'il est chargé. Désactive-le dans /xlplugins pour utiliser BetterChat."));
-        }
-
-        var changed = false;
-        SectionTitle("L'essentiel");
-        Block(() =>
-        {
-            changed |= ToggleRow("Afficher BetterChat", "Raccourci : /bchat. Masqué, le chat du jeu revient.", Cfg.ChatVisible, v =>
-            {
-                if (v != Cfg.ChatVisible)
-                    plugin.ToggleChat();
-            });
-            changed |= ToggleRow("Masquer le chat du jeu", "Désactivé, les deux chats sont affichés côte à côte.", Cfg.HideNativeChat, v => Cfg.HideNativeChat = v);
-
-            SliderLabel("Opacité du fond des réglages", "À zéro, seul le contenu reste visible.");
-            var opacity = Cfg.SettingsOpacity * 100f;
-            if (ImGui.SliderFloat("##settingsOpacity", ref opacity, 0f, 100f, "%.0f %%"))
-            {
-                Cfg.SettingsOpacity = Math.Clamp(MathF.Round(opacity) / 100f, 0f, 1f);
-                changed = true;
-            }
-
-            ImGui.Dummy(new Vector2(0f, 4f * S));
-            SettingRow("Présentation", "Moderne : le nom au-dessus des messages. Compacte : tout sur une ligne.", 0f, null);
-            var style = (int)Cfg.Style;
-            var chosen = Segmented("##homeStyle", new[]
-            {
-                "Moderne",
-                "Compacte",
-            }, style, pageWidth);
-            if (chosen != style)
-            {
-                Cfg.Style = (ChatStyle)chosen;
-                changed = true;
-            }
+            if (v != Cfg.ChatVisible) plugin.ToggleChat();
         });
+        Toggle("Masquer le chat du jeu", "Désactivé, les deux chats sont affichés côte à côte.", Cfg.HideNativeChat, D.HideNativeChat, v => Cfg.HideNativeChat = v);
 
-        var activity = Activity();
-        DrawActivityPanel(activity);
-        DrawStats(activity);
+        Group("Saisie");
+        Toggle("Garder le focus après l'envoi", "Pour enchaîner les messages. Désactivé, le jeu reprend le clavier.", Cfg.KeepFocusAfterSend, D.KeepFocusAfterSend, v => Cfg.KeepFocusAfterSend = v);
+        Toggle("Proposer les commandes", "En tapant « / » : commandes du jeu et des plugins, complétées avec Tab.", Cfg.CommandSuggestions, D.CommandSuggestions, v => Cfg.CommandSuggestions = v);
+        Toggle("Aperçu avant l'envoi", "Montre ce que donneront <t>, <flag> et les autres raccourcis du jeu.", Cfg.ShowMacroPreview, D.ShowMacroPreview, v => Cfg.ShowMacroPreview = v);
 
-        SectionTitle("Pour bien démarrer");
-        Block(() =>
+        Group("Objets");
+        Toggle("Prix du marché au survol", "Le prix le plus bas, demandé au site Universalis. Désactivé, le plugin ne contacte aucun site.", Cfg.MarketPrices, D.MarketPrices, v => Cfg.MarketPrices = v);
+
+        Group("Historique");
+        Toggle("Garder les messages entre deux sessions", "Sur ce PC uniquement, un fichier par personnage. Le combat n'est jamais enregistré.", Cfg.KeepHistory, D.KeepHistory, v => Cfg.KeepHistory = v);
+        Slider("Messages relus au lancement", "Combien de messages reviennent à la connexion.", Cfg.HistoryLines, D.HistoryLines, 100f, 5000f, 100f, "", v => Cfg.HistoryLines = (int)MathF.Round(v), Cfg.KeepHistory);
+        Slider("Messages gardés en mémoire", "Au-delà, les plus anciens sont retirés, le combat en premier.", Cfg.MemoryLines, D.MemoryLines, 1000f, 30000f, 500f, "", v =>
         {
-            HintLine("Entrée ouvre la saisie. Les flèches haut et bas rappellent les derniers messages.");
-            HintLine("Changer de canal : la pastille à gauche de la saisie, « /p bonjour », ou Tab dans une saisie vide.");
-            HintLine("Autotraduction : le bouton à droite de la saisie, ou le début d'un mot puis Tab.");
-            HintLine("Clic droit sur un message : répondre, copier, épingler.");
-            HintLine("Les messages privés se rangent par personne, une pastille par conversation.");
-            HintLine("La loupe cherche dans l'onglet affiché : de:Jean canal:CL date:hier.");
-            HintLine("Clic droit sur un onglet : le détacher dans sa propre fenêtre, l'exporter.");
+            Cfg.MemoryLines = (int)MathF.Round(v);
+            plugin.Messages.Capacity = Cfg.MemoryLines;
         });
+        Command("Effacer tous les messages", "Ceux de la mémoire et le fichier du personnage.", "Effacer", () => Confirm("Tout effacer, fichier compris", FontAwesomeIcon.Trash, plugin.ClearMessages), danger: true);
 
-        if (changed)
-            SaveSoon();
-    }
+        if (!Drawing) return;
+        var data = Activity();
+        Today(data);
+        Week(data);
 
-    /// <summary>Une astuce, en gris, après un petit tiret.</summary>
-    private void HintLine(string text)
-    {
-        var start = ImGui.GetCursorScreenPos();
-        var dashY = MathF.Round(start.Y + Tip.CapMiddle());
-        ImGui.GetWindowDrawList().AddRectFilled(new Vector2(start.X, dashY), new Vector2(start.X + MathF.Round(6f * S), dashY + 1f), Col(TextDim));
-        ImGui.SetCursorScreenPos(start + new Vector2(14f * S, 0f));
-        using (ImRaii.PushColor(ImGuiCol.Text, TextDim))
-            ImGui.TextWrapped(text);
-        ImGui.Dummy(new Vector2(0f, 2f * S));
+        Group("Pour bien démarrer");
+        Note("Entrée ouvre la saisie. Les flèches haut et bas rappellent les derniers messages.");
+        Note("Changer de canal : la pastille à gauche de la saisie, « /p bonjour », ou Tab dans une saisie vide.");
+        Note("Autotraduction : le bouton à droite de la saisie, ou le début d'un mot puis Tab.");
+        Note("Clic droit sur un message : répondre, copier, épingler. Sur un onglet : le détacher ou l'exporter.");
+        Note("Les messages privés se rangent par personne, une pastille par conversation.");
+        Note("La loupe cherche dans l'onglet affiché : de:Jean canal:CL date:hier.");
     }
 
     // L'activité est recalculée toutes les quelques secondes : elle parcourt tous les messages en mémoire.
@@ -328,798 +98,449 @@ public sealed partial class ConfigWindow : Window, IDisposable
             activity = ChatActivity.Compute(plugin.Messages.Lines, DateTime.Now);
             activityAt = now;
         }
-
         return activity;
     }
 
-    private static readonly string[] ShortDays = { "Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam" };
-
-    /// <summary>Les messages des joueurs sur sept jours, par tranche de deux heures : plus c'est clair, plus le chat a parlé.</summary>
-    private void DrawActivityPanel(ChatActivity data)
-    {
-        SectionTitle("Activité de la semaine", "7 derniers jours");
-        Block(() =>
-        {
-            // Légende.
-            var levels = new[] { ("Calme", 1), ("Moyen", 2), ("Animé", 3), ("Très animé", 4) };
-            foreach (var (label, level) in levels)
-            {
-                var p = ImGui.GetCursorScreenPos();
-                var sq = MathF.Round(4f * S);
-                var sc = new Vector2(MathF.Round(p.X + 4f * S), MathF.Round(p.Y + ImGui.GetTextLineHeight() / 2f));
-                ImGui.GetWindowDrawList().AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(LevelColor(level)));
-                ImGui.SetCursorScreenPos(p + new Vector2(13f * S, 0f));
-                ImGui.TextColored(TextDim, label);
-                ImGui.SameLine(0, 16f * S);
-            }
-
-            ImGui.NewLine();
-            ImGui.Dummy(new Vector2(0, 4f * S));
-
-            var drawList = ImGui.GetWindowDrawList();
-            var labelW = TextWidth("Mer") + 14f * S;
-            var gap = 5f * S;
-            var cellW = (pageWidth - labelW - gap * (ChatActivity.Slots - 1)) / ChatActivity.Slots;
-            var cellH = MathF.Round(MathF.Min(cellW * 0.7f, 26f * S));
-            var origin = ImGui.GetCursorScreenPos();
-            var lineH = ImGui.GetTextLineHeight();
-
-            for (var day = 0; day < ChatActivity.Days; day++)
-            {
-                var y = origin.Y + day * (cellH + gap);
-                var date = data.FirstDay.AddDays(day);
-                var isToday = day == ChatActivity.Days - 1;
-                drawList.AddText(new Vector2(origin.X, MathF.Round(y + (cellH - lineH) / 2f)), Col(isToday ? TextMain : TextDim), ShortDays[(int)date.DayOfWeek]);
-
-                for (var slot = 0; slot < ChatActivity.Slots; slot++)
-                {
-                    var min = new Vector2(origin.X + labelW + slot * (cellW + gap), y);
-                    drawList.AddRectFilled(min, min + new Vector2(cellW, cellH), Col(LevelColor(data.Level(day, slot))));
-                }
-            }
-
-            // Les heures sous la grille.
-            var hoursY = origin.Y + ChatActivity.Days * (cellH + gap);
-            for (var slot = 0; slot < ChatActivity.Slots; slot += 2)
-            {
-                var text = $"{slot * ChatActivity.HoursPerSlot}h";
-                var x = origin.X + labelW + slot * (cellW + gap) + (cellW - TextWidth(text)) / 2f;
-                drawList.AddText(new Vector2(MathF.Round(x), hoursY), Col(TextFaint), text);
-            }
-
-            ImGui.Dummy(new Vector2(pageWidth, hoursY + lineH - origin.Y));
-        });
-    }
-
-    /// <summary>De la case vide (0) à la couleur d'accent pleine (4).</summary>
-    private Vector4 LevelColor(int level) => level switch
-    {
-        0 => new Vector4(1f, 1f, 1f, 0.04f),
-        1 => Accent with { W = 0.22f },
-        2 => Accent with { W = 0.42f },
-        3 => Accent with { W = 0.68f },
-        _ => Vector4.Lerp(Accent, White, 0.25f) with { W = 1f },
-    };
-
-    /// <summary>Compteurs et raccourcis du chat.</summary>
-    private void DrawStats(ChatActivity data)
+    private void Today(ChatActivity data)
     {
         var unread = plugin.Feeds.Sum(f => f.Unread);
         var unreadTabs = plugin.Feeds.Count(f => f.Unread > 0);
         var conversations = plugin.Conversations.All;
         var unreadTells = conversations.Sum(c => c.Unread);
+        var change = data.ChangeFromYesterday is { } percent ? $"{(percent >= 0 ? "+" : "-")}{MathF.Abs(percent):0} % par rapport à hier" : "aucun message hier";
 
-        string? change = null;
-        if (data.ChangeFromYesterday is { } percent)
+        Group("Aujourd'hui");
+        Info("Messages", data.Today.ToString(), $"Les messages des joueurs aujourd'hui : {change}.");
+        Info("Mentions", data.MentionsToday.ToString(), "Les messages d'aujourd'hui qui citent le personnage ou un mot surveillé.");
+        Command("Non lus", "Marque tous les onglets comme lus.", "Tout lu", () =>
         {
-            change = $"{(percent >= 0 ? "+" : "-")}{MathF.Abs(percent):0} %";
-        }
-
-        SectionTitle("Aujourd’hui");
-        Block(() =>
+            foreach (var feed in plugin.Feeds) feed.MarkRead();
+        }, unread > 0, detail: unreadTabs > 0 ? $"{unread} dans {unreadTabs} onglet{(unreadTabs > 1 ? "s" : "")}" : "tout est lu");
+        Command("Conversations", "Marque les conversations privées comme lues.", "Tout lu", () =>
         {
-            Stat("##statMessages", "Messages", data.Today.ToString(),
-                 change == null ? "Aucun message hier" : $"{change} par rapport à hier",
-                 FontAwesomeIcon.ArrowRight, "Ouvrir l’historique", () => page = Page.History);
-            Stat("##statMentions", "Mentions", data.MentionsToday.ToString(),
-                 data.MentionsToday == 0 ? "Aucune mention" : "Aujourd’hui",
-                 FontAwesomeIcon.ArrowRight, "Ouvrir les alertes", () => page = Page.Alerts);
-            Stat("##statUnread", "Non lus", unread.ToString(),
-                 unreadTabs > 0 ? $"{unreadTabs} onglet(s)" : "Tout est lu",
-                 FontAwesomeIcon.CheckDouble, "Marquer tous les onglets comme lus", () =>
-                 {
-                     foreach (var feed in plugin.Feeds)
-                         feed.MarkRead();
-                 });
-            Stat("##statTells", "Conversations", conversations.Count.ToString(),
-                 unreadTells > 0 ? $"{unreadTells} message(s) privé(s) non lu(s)" : "Messages privés à jour",
-                 FontAwesomeIcon.CheckDouble, "Marquer les conversations comme lues", () =>
-                 {
-                     foreach (var conversation in conversations)
-                         plugin.Conversations.MarkRead(conversation.Key);
-                 });
-        });
-
-        void Stat(string id, string label, string count, string caption, FontAwesomeIcon icon, string hint, Action action)
-        {
-            Row(() =>
-            {
-                ImGui.TextUnformatted($"{label} · {count}");
-                ImGui.SameLine();
-                TextDimmed(caption);
-            }, FrameH, () =>
-            {
-                if (IconButton(id, icon)) action();
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(hint);
-            });
-        }
+            foreach (var conversation in conversations) plugin.Conversations.MarkRead(conversation.Key);
+        }, unreadTells > 0, detail: unreadTells > 0 ? $"{conversations.Count}, dont {unreadTells} non lu{(unreadTells > 1 ? "s" : "")}" : conversations.Count.ToString());
     }
 
-    // =================================================================== Onglets
+    private static readonly string[] ShortDays = { "Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam" };
 
-    private bool FilterToggle(string id, string label, ref bool value)
+    /// <summary>Les messages des joueurs sur sept jours, par tranche de deux heures : plus c'est clair, plus le chat a parlé.</summary>
+    private void Week(ChatActivity data)
     {
-        bool changed = Switch(id, ref value);
-        ImGui.SameLine(0, 10f * S);
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextColored(value ? TextMain : TextDim, label);
-        if (!ImGui.IsItemClicked()) return changed;
-        value = !value;
-        return true;
+        Group("Activité de la semaine", "7 derniers jours");
+        var cellH = P(20f);
+        var gap = P(4f);
+        var pad = P(14f);
+        if (!Block(pad * 2f + ChatActivity.Days * (cellH + gap) + P(17f), out var min, out var width)) return;
+        using var font = Tip.Fonts.Push(true, P(15f));
+        var drawList = ImGui.GetWindowDrawList();
+        var left = min.X + Gutter + P(34f);
+        var cellW = MathF.Floor((min.X + width - P(17f) - left - gap * (ChatActivity.Slots - 1)) / ChatActivity.Slots);
+        for (var day = 0; day < ChatActivity.Days; day++)
+        {
+            var y = min.Y + pad + day * (cellH + gap);
+            TextAt(min.X + Gutter, y + cellH / 2f, ShortDays[(int)data.FirstDay.AddDays(day).DayOfWeek], day == ChatActivity.Days - 1 ? Tip.Mist : Tip.Graphite);
+            for (var slot = 0; slot < ChatActivity.Slots; slot++)
+            {
+                var at = new Vector2(left + slot * (cellW + gap), y);
+                var strength = data.Level(day, slot) switch { 0 => 0.05f, 1 => 0.22f, 2 => 0.42f, 3 => 0.68f, _ => 1f };
+                drawList.AddRectFilled(at, at + new Vector2(cellW, cellH), Col(Tip.Mist with { W = strength }));
+            }
+        }
+        for (var slot = 0; slot < ChatActivity.Slots; slot += 2)
+            TextAt(left + slot * (cellW + gap), min.Y + pad + ChatActivity.Days * (cellH + gap) + P(8f), $"{slot * ChatActivity.HoursPerSlot} h", Tip.Graphite);
     }
 
+    // ------------------------------------------------------------------ Onglets
+
+    private int editedTab;
     private readonly HashSet<ChatSection> openSections = new();
 
-    private void DrawTabsPage()
+    private void TabsPage()
     {
+        if (!Listing) return;
         editedTab = Math.Clamp(editedTab, 0, Cfg.Tabs.Count - 1);
-        var structureChanged = false;
-
-        SectionTitle("Liste des onglets", "Clic : modifier");
-        Block(() =>
+        Group("Onglets", Cfg.Tabs.Count.ToString());
+        var move = 0;
+        for (var i = 0; i < Cfg.Tabs.Count; i++)
         {
-            for (var i = 0; i < Cfg.Tabs.Count; i++)
-                structureChanged |= DrawTabRow(i);
-        });
-
-        if (FancyButton("##newTab", "Ajouter un onglet", FontAwesomeIcon.Plus, ButtonSize("Ajouter un onglet", FontAwesomeIcon.Plus), primary: true))
-        {
-            Cfg.Tabs.Add(new ChatTabSettings { Name = $"Onglet {Cfg.Tabs.Count + 1}", Kinds = ChatTabPresets.General().Kinds });
-            editedTab = Cfg.Tabs.Count - 1;
-            structureChanged = true;
+            var tab = Cfg.Tabs[i];
+            ImGui.PushID(tab.Id);
+            if (Begin(tab.Name, "Un clic sur un onglet ouvre ses réglages plus bas. La poignée change l'ordre.", detail: tab.Detached ? "dans sa propre fenêtre" : null, selected: i == editedTab))
+            {
+                var way = Grip("##poignee", 0, i == 0, i == Cfg.Tabs.Count - 1);
+                if (Cell("##supprimer", FontAwesomeIcon.Times, "Supprimer", Cfg.Tabs.Count > 1, danger: true))
+                    Confirm($"Supprimer « {tab.Name} »", FontAwesomeIcon.Trash, () =>
+                    {
+                        if (Cfg.Tabs.Count <= 1 || !Cfg.Tabs.Remove(tab)) return;
+                        Cfg.ActiveTab = Math.Clamp(Cfg.ActiveTab, 0, Cfg.Tabs.Count - 1);
+                        TabsChanged();
+                    });
+                if (Body("##ouvrir")) editedTab = i;
+                if (way != 0)
+                {
+                    editedTab = i;
+                    move = way;
+                }
+                End();
+            }
+            ImGui.PopID();
         }
+        // Après la boucle : l'ordre change dans la liste qu'elle parcourt.
+        if (move != 0) Move(editedTab, editedTab + move);
 
-        ImGui.SameLine();
-        if (FancyButton("##resetTabs", "Onglets par défaut", FontAwesomeIcon.Undo, ButtonSize("Onglets par défaut", FontAwesomeIcon.Undo), primary: false, danger: true))
+        if (Entry("onglet", "Ajouter un onglet", "Nom de l'onglet, puis Entrée", 32) is { } name)
         {
-            AskConfirm("Remplacer tous les onglets", FontAwesomeIcon.Undo, () =>
+            Cfg.Tabs.Add(new ChatTabSettings { Name = name, Kinds = ChatTabPresets.General().Kinds });
+            editedTab = Cfg.Tabs.Count - 1;
+            TabsChanged();
+        }
+        Command("Onglets de départ", "Remplace tous les onglets par ceux de la première utilisation.", "Remettre", () =>
+            Confirm("Remplacer tous les onglets", FontAwesomeIcon.Undo, () =>
             {
                 Cfg.Tabs = ChatTabPresets.Default();
                 Cfg.ActiveTab = 0;
                 editedTab = 0;
-                TabsStructureChanged();
-            });
-        }
+                TabsChanged();
+            }), danger: true);
 
-        ImGui.Dummy(new Vector2(0, 4f * S));
-
-        if (structureChanged)
-            TabsStructureChanged();
-
-        DrawTabEditor(Cfg.Tabs[editedTab]);
+        TabEditor(Cfg.Tabs[editedTab]);
     }
 
-    private void TabsStructureChanged()
+    private void TabsChanged()
     {
-        SaveSoon();
+        Touch();
         plugin.RebuildFeeds();
         editedTab = Math.Clamp(editedTab, 0, Cfg.Tabs.Count - 1);
     }
 
-    private bool DrawTabRow(int index)
-    {
-        var tab = Cfg.Tabs[index];
-        var changed = false;
-        var buttons = FrameH * 3 + 8f * S;
-
-        Row(() =>
-        {
-            var selected = index == editedTab;
-            if (ImGui.Selectable($"{tab.Name}##row{index}", selected, ImGuiSelectableFlags.None, new Vector2(pageWidth - buttons - 16f * S, FrameH)))
-                editedTab = index;
-        }, buttons, () =>
-        {
-            if (IconButton($"##up{index}", FontAwesomeIcon.ChevronUp, disabled: index == 0))
-            {
-                Move(index, index - 1);
-                changed = true;
-            }
-
-            ImGui.SameLine(0, 4f * S);
-            if (IconButton($"##down{index}", FontAwesomeIcon.ChevronDown, disabled: index >= Cfg.Tabs.Count - 1))
-            {
-                Move(index, index + 1);
-                changed = true;
-            }
-
-            ImGui.SameLine(0, 4f * S);
-            if (IconButton($"##del{index}", FontAwesomeIcon.Trash, disabled: Cfg.Tabs.Count <= 1, hoverColor: Danger))
-            {
-                AskConfirm($"Supprimer « {tab.Name} »", FontAwesomeIcon.Trash, () =>
-                {
-                    if (Cfg.Tabs.Count <= 1 || !Cfg.Tabs.Remove(tab))
-                        return;
-
-                    Cfg.ActiveTab = Math.Clamp(Cfg.ActiveTab, 0, Cfg.Tabs.Count - 1);
-                    TabsStructureChanged();
-                });
-            }
-        });
-
-        return changed;
-    }
-
     private void Move(int from, int to)
     {
+        if (to < 0 || to >= Cfg.Tabs.Count) return;
         var tab = Cfg.Tabs[from];
         Cfg.Tabs.RemoveAt(from);
         Cfg.Tabs.Insert(to, tab);
         editedTab = to;
-        if (Cfg.ActiveTab == from)
-            Cfg.ActiveTab = to;
-        else if (Cfg.ActiveTab == to)
-            Cfg.ActiveTab = from;
+        if (Cfg.ActiveTab == from) Cfg.ActiveTab = to;
+        else if (Cfg.ActiveTab == to) Cfg.ActiveTab = from;
+        TabsChanged();
     }
 
-    private void DrawTabEditor(ChatTabSettings tab)
+    private static readonly ChatKind[] InputKinds =
+        ChatKinds.All.Where(i => ChatChannels.Command(i.Kind).Length > 0).Select(i => i.Kind).Prepend(ChatKind.Other).ToArray();
+
+    private static readonly string[] InputLabels =
+        InputKinds.Select(k => k == ChatKind.Other ? "Ne rien changer" : ChatKinds.Info(k).Label).ToArray();
+
+    private void TabEditor(ChatTabSettings tab)
     {
-        var changed = false;
-        var filtersChanged = false;
-
-        SectionTitle("Réglages de l'onglet", tab.Name);
-        Block(() =>
+        ImGui.PushID(tab.Id);
+        Group($"Réglages de « {tab.Name} »");
+        if (Begin("Nom", "Le nom affiché dans l'en-tête du chat."))
         {
-            SettingRow("Nom", null, 260f * S, () =>
+            var name = tab.Name;
+            if (Field("##nom", ref name, 32, 220f) && name.Trim().Length > 0)
             {
-                var name = tab.Name;
-                ImGui.SetNextItemWidth(260f * S);
-                if (ImGui.InputText("##tabName", ref name, 32) && name.Trim().Length > 0)
-                {
-                    tab.Name = name;
-                    changed = true;
-                }
-            });
-            changed |= ToggleRow("Compter les messages non lus", "Une pastille sur l'onglet. Mentions et messages privés restent signalés en rouge.", tab.ShowUnread, v => tab.ShowUnread = v);
-
-            // Le chat garde au moins un onglet : le dernier ne peut pas en sortir.
-            using (ImRaii.Disabled(!tab.Detached && !plugin.CanDetachTab))
-                ToggleRow("Dans sa propre fenêtre", "L'onglet sort du chat, pour le placer où tu veux : le combat dans un coin de l'écran, par exemple.", tab.Detached, v => plugin.SetDetached(tab, v));
-
-            SettingRow("Canal à l'ouverture", "En ouvrant cet onglet, ou en cliquant dans la saisie de sa fenêtre détachée, la saisie passe sur ce canal.", 220f * S, () =>
-            {
-                ImGui.SetNextItemWidth(220f * S);
-                using var combo = ImRaii.Combo("##tabChannel", tab.InputChannel == ChatKind.Other ? "Ne rien changer" : ChatKinds.Info(tab.InputChannel).Label);
-                if (!combo.Success)
-                    return;
-
-                if (ImGui.Selectable("Ne rien changer", tab.InputChannel == ChatKind.Other))
-                {
-                    tab.InputChannel = ChatKind.Other;
-                    changed = true;
-                }
-
-                foreach (var info in ChatKinds.All.Where(i => ChatChannels.Command(i.Kind).Length > 0))
-                {
-                    if (ImGui.Selectable(info.Label, tab.InputChannel == info.Kind))
-                    {
-                        tab.InputChannel = info.Kind;
-                        changed = true;
-                    }
-                }
-            });
-        });
-
-        SectionTitle("Messages affichés", $"{tab.Kinds.Count} type(s)");
-        Block(() =>
-        {
-        var first = true;
-        foreach (var section in Enum.GetValues<ChatSection>())
-        {
-            var kinds = ChatKinds.All.Where(i => i.Section == section).ToList();
-            var enabled = kinds.Count(k => tab.Kinds.Contains(k.Kind));
-            var open = openSections.Contains(section);
-
-            var nowOpen = FoldingRow($"##section{section}", ChatKinds.SectionLabel(section), $"{enabled} / {kinds.Count}", open, !first, () =>
-            {
-                if (ImGui.SmallButton($"Tout cocher##{section}"))
-                {
-                    foreach (var kind in kinds.Where(k => !tab.Kinds.Contains(k.Kind)))
-                        tab.Kinds.Add(kind.Kind);
-                    filtersChanged = true;
-                }
-
-                ImGui.SameLine();
-                if (ImGui.SmallButton($"Tout décocher##{section}"))
-                {
-                    tab.Kinds.RemoveAll(k => kinds.Any(i => i.Kind == k));
-                    filtersChanged = true;
-                }
-
-                foreach (var kind in kinds)
-                {
-                    var on = tab.Kinds.Contains(kind.Kind);
-                    if (FilterToggle($"##kind{kind.Kind}", kind.Label, ref on))
-                    {
-                        if (on)
-                            tab.Kinds.Add(kind.Kind);
-                        else
-                            tab.Kinds.Remove(kind.Kind);
-                        filtersChanged = true;
-                    }
-                }
-
-                if (section == ChatSection.Combat)
-                {
-                    ImGui.Dummy(new Vector2(0, 2f * S));
-                    var battle = (int)tab.Battle;
-                    SettingRow("Afficher le combat de", null, 330f * S, () =>
-                    {
-                        var chosen = Segmented("##battle", new[]
-                        {
-                            "Tous",
-                            "Mon groupe",
-                            "Moi",
-                        }, battle, 330f * S);
-                        if (chosen != battle)
-                        {
-                            tab.Battle = (BattleFilter)chosen;
-                            filtersChanged = true;
-                        }
-                    }, FrameH + 6f * S);
-                }
-            });
-
-            if (nowOpen != open)
-            {
-                if (nowOpen)
-                    openSections.Add(section);
-                else
-                    openSections.Remove(section);
+                tab.Name = name;
+                Touch();
             }
-
-            first = false;
+            End();
         }
-        });
+        Toggle("Compter les messages non lus", "Une pastille sur l'onglet. Mentions et messages privés restent signalés.", tab.ShowUnread, v => tab.ShowUnread = v);
+        // Le chat garde au moins un onglet : le dernier ne peut pas en sortir.
+        Toggle("Dans sa propre fenêtre", "L'onglet sort du chat et se place n'importe où : le combat dans un coin de l'écran, par exemple.",
+               tab.Detached, v => plugin.SetDetached(tab, v), tab.Detached || plugin.CanDetachTab);
+        var channel = Math.Max(0, Array.IndexOf(InputKinds, tab.InputChannel));
+        Pick("Canal à l'ouverture", "En ouvrant cet onglet, la saisie passe sur ce canal.", InputLabels, channel, channel, v => tab.InputChannel = InputKinds[v]);
 
-        if (filtersChanged)
-            plugin.FiltersChanged();
-        if (changed || filtersChanged)
-            SaveSoon();
+        Group("Messages affichés", tab.Kinds.Count == 1 ? "1 type" : $"{tab.Kinds.Count} types");
+        foreach (var section in ChatSections)
+        {
+            var kinds = ChatKinds.All.Where(i => i.Section == section).Select(i => i.Kind).ToList();
+            var enabled = kinds.Count(tab.Kinds.Contains);
+            var open = openSections.Contains(section);
+            if (Begin(ChatKinds.SectionLabel(section), "Un clic sur le nom ouvre la liste des types de messages.", detail: $"{enabled}/{kinds.Count}"))
+            {
+                Chevron(open);
+                if (PushButton("##rien", "Aucun", enabled > 0))
+                {
+                    tab.Kinds.RemoveAll(kinds.Contains);
+                    FiltersChanged();
+                }
+                if (PushButton("##tout", "Tous", enabled < kinds.Count))
+                {
+                    tab.Kinds.AddRange(kinds.Where(k => !tab.Kinds.Contains(k)));
+                    FiltersChanged();
+                }
+                if (Body("##ouvrir") && !openSections.Remove(section)) openSections.Add(section);
+                End();
+            }
+            if (!open) continue;
+
+            foreach (var kind in kinds)
+            {
+                ImGui.PushID((int)kind);
+                if (Begin(ChatKinds.Info(kind).Label, "Affiche ou masque ce type de message dans l'onglet."))
+                {
+                    var on = tab.Kinds.Contains(kind);
+                    if (Check("##type", 1, on, on ? "Masquer" : "Afficher"))
+                    {
+                        if (on) tab.Kinds.Remove(kind); else tab.Kinds.Add(kind);
+                        FiltersChanged();
+                    }
+                    End();
+                }
+                ImGui.PopID();
+            }
+            if (section == ChatSection.Combat)
+                Choice("Afficher le combat de", "Pour ne suivre que son propre combat, ou celui du groupe.", new[] { "Tous", "Mon groupe", "Moi" },
+                       (int)tab.Battle, (int)tab.Battle, v =>
+                       {
+                           tab.Battle = (BattleFilter)v;
+                           plugin.FiltersChanged();
+                       });
+        }
+        ImGui.PopID();
     }
 
-    // =================================================================== Selon le contexte
+    private void FiltersChanged()
+    {
+        plugin.FiltersChanged();
+        Touch();
+    }
+
+    // ------------------------------------------------------------------ Selon le contexte
 
     /// <summary>Changer d'onglet ou masquer des canaux selon l'endroit : donjon, raid, ville.</summary>
-    private void DrawContextPage()
+    private void ContextPage()
     {
-        SectionTitle("Comment ça marche");
-        Block(() => TextDimmed("En entrant dans un donjon, un raid ou une ville, le chat peut changer d'onglet et masquer des canaux. En sortant, l'onglet d'avant revient et les canaux réapparaissent."));
-
+        var tabs = Cfg.Tabs.Where(t => !t.Detached).ToList();
+        var names = tabs.Select(t => t.Name).Prepend("Ne rien changer").ToArray();
         foreach (var context in ChatContexts.Configurable)
         {
             var rule = Cfg.RuleFor(context)!;
-            SectionTitle(ChatContexts.Label(context), rule.TabId.Length == 0 && rule.Hidden.Count == 0 ? "Rien ne change" : "Actif");
-            Block(() =>
-            {
-                SettingRow("Onglet à afficher", null, 220f * S, () =>
+            Group(ChatContexts.Label(context), rule.TabId.Length == 0 && rule.Hidden.Count == 0 ? "rien ne change" : "actif");
+            Pick("Onglet à afficher", "En sortant, l'onglet d'avant revient.", names, tabs.FindIndex(t => t.Id == rule.TabId) + 1, 0,
+                 v => rule.TabId = v == 0 ? string.Empty : tabs[v - 1].Id);
+            foreach (var section in ChatSections)
+                Toggle($"Masquer : {ChatKinds.SectionLabel(section)}", "Ces messages réapparaissent en sortant.", rule.Hidden.Contains(section), false, v =>
                 {
-                    var current = Cfg.Tabs.Find(t => t.Id == rule.TabId && !t.Detached);
-                    ImGui.SetNextItemWidth(220f * S);
-                    using var combo = ImRaii.Combo($"##contextTab{context}", current?.Name ?? "Ne rien changer");
-                    if (!combo.Success)
-                        return;
-
-                    if (ImGui.Selectable("Ne rien changer", current == null))
-                    {
-                        rule.TabId = string.Empty;
-                        SaveSoon();
-                    }
-
-                    foreach (var tab in Cfg.Tabs.Where(t => !t.Detached))
-                    {
-                        if (ImGui.Selectable($"{tab.Name}##{tab.Id}", tab == current))
-                        {
-                            rule.TabId = tab.Id;
-                            SaveSoon();
-                        }
-                    }
+                    rule.Hidden.Remove(section);
+                    if (v) rule.Hidden.Add(section);
+                    plugin.ContextRulesChanged();
                 });
-
-                ImGui.TextUnformatted("Masquer");
-                foreach (var section in Enum.GetValues<ChatSection>())
-                {
-                    var hidden = rule.Hidden.Contains(section);
-                    if (FilterToggle($"##hide{context}{section}", ChatKinds.SectionLabel(section), ref hidden))
-                    {
-                        if (hidden)
-                            rule.Hidden.Add(section);
-                        else
-                            rule.Hidden.Remove(section);
-                        plugin.ContextRulesChanged();
-                        SaveSoon();
-                    }
-                }
-            });
         }
-
-        ResetPageButton("##resetContext", () =>
-        {
-            foreach (var context in ChatContexts.Configurable)
-            {
-                var rule = Cfg.RuleFor(context)!;
-                rule.TabId = string.Empty;
-                rule.Hidden.Clear();
-            }
-
-            plugin.ContextRulesChanged();
-        });
     }
 
-    // =================================================================== Affichage
+    // ------------------------------------------------------------------ Alertes
 
-    private void DrawDisplayPage()
+    private void AlertsPage()
     {
-        DrawChatPreview();
-
-        displaySection = Segmented("##display", new[]
+        Group("Mentions");
+        Toggle("Signaler les messages qui citent le personnage", "Le message est surligné quand il contient son nom ou son prénom.", Cfg.MentionOwnName, D.MentionOwnName, v =>
         {
-            "Chat",
-            "Couleurs",
-        }, displaySection);
-
-        var changed = false;
-        switch (displaySection)
-        {
-            case 0:
-                SectionTitle("Messages");
-                Block(() =>
-                {
-                    changed |= ToggleRow("Afficher l'heure", null, Cfg.ShowTimestamps, v => Cfg.ShowTimestamps = v);
-                    changed |= ToggleRow("Afficher le canal", "Une petite étiquette (Groupe, Compagnie libre, LS1...) à côté du nom.", Cfg.ShowChannelTags, v => Cfg.ShowChannelTags = v);
-                    changed |= ToggleRow("Contour sombre autour du texte", "Garde le texte lisible même sans fond.", Cfg.TextOutline, v => Cfg.TextOutline = v);
-                    using (ImRaii.Disabled(!Cfg.TextOutline))
-                        changed |= SliderRow("Intensité du contour", null, Cfg.OutlineStrength, 0.1f, 1f, "%.2f", v => Cfg.OutlineStrength = v);
-                    changed |= SliderRow("Taille du texte", null, Cfg.FontSize, 10f, 36f, "%.0f", v => Cfg.FontSize = MathF.Round(v));
-                    changed |= SliderIntRow("Écart entre les messages", "En pixels. Les messages d'un même joueur, à la suite, restent collés.", Cfg.MessageSpacing, 0, 20, v => Cfg.MessageSpacing = v);
-                    var nameIcon = (int)Cfg.NameIcon;
-                    SettingRow("Icône à côté du nom", NameIconDescription(Cfg.NameIcon), 400f * S, () =>
-                    {
-                        var chosen = Segmented("##nameIcon", new[]
-                        {
-                            "Aucune",
-                            "Job",
-                            "Rôle",
-                            "Statut",
-                        }, nameIcon, 400f * S);
-                        if (chosen != nameIcon)
-                        {
-                            Cfg.NameIcon = (NameIconKind)chosen;
-                            changed = true;
-                        }
-                    }, FrameH + 6f * S);
-                    using (ImRaii.Disabled(Cfg.NameIcon == NameIconKind.None))
-                        changed |= SliderRow("Taille de l'icône", "Par rapport à la hauteur du texte.", Cfg.JobIconHeight, 60f, 150f, "%.0f %%", v => Cfg.JobIconHeight = MathF.Round(v));
-                    changed |= ToggleRow("Séparateurs", "Une ligne quand la date change.", Cfg.ShowSeparators, v => Cfg.ShowSeparators = v);
-                });
-
-                SectionTitle("Saisie");
-                Block(() =>
-                {
-                    changed |= ToggleRow("Garder le focus après l'envoi", "Pour enchaîner les messages. Désactivé : le jeu reprend le clavier, comme d'habitude.", Cfg.KeepFocusAfterSend, v => Cfg.KeepFocusAfterSend = v);
-                    changed |= ToggleRow("Proposer les commandes", "En tapant « / » : commandes du jeu et des plugins, complétées avec Tab.", Cfg.CommandSuggestions, v => Cfg.CommandSuggestions = v);
-                    changed |= ToggleRow("Aperçu avant l'envoi", "Montre ce que donneront <t>, <flag> et les autres raccourcis du jeu.", Cfg.ShowMacroPreview, v => Cfg.ShowMacroPreview = v);
-                });
-
-                SectionTitle("Fenêtre");
-                Block(() =>
-                {
-                    changed |= SliderRow("Opacité du fond", "0 = fond complètement retiré.", Cfg.WindowOpacity, 0f, 1f, "%.2f", v => Cfg.WindowOpacity = v);
-                });
-
-                SectionTitle("Objets");
-                Block(() =>
-                {
-                    changed |= ToggleRow("Prix du marché au survol",
-                                         "Le prix le plus bas sur ton monde et ton centre de données, demandé au site Universalis. Désactivé, le plugin ne contacte aucun site.",
-                                         Cfg.MarketPrices, v => Cfg.MarketPrices = v);
-                });
-                break;
-
-            default:
-                SectionTitle("Interface");
-                Block(() =>
-                {
-                    changed |= ColorRow("Texte secondaire", "L'heure des messages, les séparateurs de date, les compteurs (« x3 », messages épinglés) et la catégorie des autotraductions.", Cfg.SecondaryColor, v => Cfg.SecondaryColor = v);
-                });
-
-                SectionTitle("Canaux");
-                Block(() =>
-                {
-                    changed |= ToggleRow("Reprendre les couleurs du jeu", "Celles de Configuration des personnages > Chat.", Cfg.UseGameColors, v => Cfg.UseGameColors = v);
-                    TextDimmed("Une couleur choisie ici passe avant celle du jeu.");
-                    foreach (var kind in new[]
-                             {
-                                 ChatKind.Say, ChatKind.Party, ChatKind.Alliance, ChatKind.FreeCompany, ChatKind.TellIncoming,
-                                 ChatKind.Linkshell1, ChatKind.CrossLinkshell1, ChatKind.Yell, ChatKind.Shout,
-                             })
-                    {
-                        var current = plugin.Colors.Of(kind);
-                        changed |= ColorRow(ChatKinds.Info(kind).Label, null, current, v => Cfg.ChannelColors[kind] = v);
-                    }
-                });
-                break;
-        }
-
-        ResetPageButton("##resetDisplay", () =>
-        {
-            var d = new Configuration();
-            Cfg.ShowTimestamps = d.ShowTimestamps;
-            Cfg.ShowChannelTags = d.ShowChannelTags;
-            Cfg.TextOutline = d.TextOutline;
-            Cfg.OutlineStrength = d.OutlineStrength;
-            Cfg.FontSize = d.FontSize;
-            Cfg.MessageSpacing = d.MessageSpacing;
-            Cfg.NameIcon = d.NameIcon;
-            Cfg.JobIconHeight = d.JobIconHeight;
-            Cfg.ShowSeparators = d.ShowSeparators;
-            Cfg.KeepFocusAfterSend = d.KeepFocusAfterSend;
-            Cfg.CommandSuggestions = d.CommandSuggestions;
-            Cfg.ShowMacroPreview = d.ShowMacroPreview;
-            Cfg.WindowOpacity = d.WindowOpacity;
-            Cfg.MarketPrices = d.MarketPrices;
-            Cfg.SecondaryColor = d.SecondaryColor;
-            Cfg.UseGameColors = d.UseGameColors;
-            Cfg.ChannelColors.Clear();
+            Cfg.MentionOwnName = v;
+            plugin.RefreshMentions();
         });
+        Group("Mots à surveiller", Cfg.MentionWords.Count == 0 ? "aucun" : Cfg.MentionWords.Count.ToString());
+        Words("mot", Cfg.MentionWords, "Ajouter un mot", "Le nom de la compagnie, d'un raid… puis Entrée. Seuls les mots entiers comptent.", 40, plugin.RefreshMentions);
 
-        if (changed)
+        Group("Sons");
+        Toggle("À la réception d'un message privé", "Joue le son choisi plus bas.", Cfg.SoundOnTell, D.SoundOnTell, v => Cfg.SoundOnTell = v);
+        Toggle("Quand un message cite le personnage", "Joue le son choisi plus bas.", Cfg.SoundOnMention, D.SoundOnMention, v => Cfg.SoundOnMention = v);
+        Slider("Son", "Les sons du jeu, de <se.1> à <se.16>. Le son se joue quand le curseur est relâché.", Cfg.AlertSound, D.AlertSound, 1f, 16f, 1f, "",
+               v => Cfg.AlertSound = (int)MathF.Round(v), released: () => GameChat.PlayAlert(Cfg.AlertSound));
+        Command("Essayer le son", "Joue le son choisi.", "Écouter", () => GameChat.PlayAlert(Cfg.AlertSound));
+
+        Group("Windows");
+        Toggle("Clignoter dans la barre des tâches", "À la réception d'un message privé, quand le jeu est en arrière-plan.", Cfg.FlashOnTell, D.FlashOnTell, v => Cfg.FlashOnTell = v);
+    }
+
+    /// <summary>Une liste de mots, avec une croix pour en retirer un et une ligne pour en ajouter.</summary>
+    private void Words(string id, List<string> words, string add, string hint, int length, Action changed)
+    {
+        string? removed = null;
+        for (var i = 0; i < words.Count; i++)
         {
+            ImGui.PushID(i);
+            if (Begin(words[i]))
+            {
+                if (Cell("##retirer", FontAwesomeIcon.Times, "Retirer", danger: true)) removed = words[i];
+                End();
+            }
+            ImGui.PopID();
+        }
+        var word = Entry(id, add, hint, length);
+        if (removed != null) words.Remove(removed);
+        if (word != null && !words.Contains(word)) words.Add(word);
+        if (removed == null && word == null) return;
+        changed();
+        Touch();
+    }
+
+    // ------------------------------------------------------------------ Joueurs
+
+    private void PlayersPage()
+    {
+        Group("Couleur par joueur", Cfg.PlayerColors.Count == 0 ? "aucune" : Cfg.PlayerColors.Count.ToString());
+        string? removed = null;
+        foreach (var (name, color) in Cfg.PlayerColors.ToList())
+        {
+            ImGui.PushID(name);
+            if (Begin(name, "La couleur du nom de ce joueur dans le chat.", color: color with { W = 1f }))
+            {
+                if (Cell("##retirer", FontAwesomeIcon.Times, "Retirer", danger: true)) removed = name;
+                Space(8f);
+                Swatch("##couleur", color, false, v => plugin.SetPlayerColor(name, v with { W = 1f }, save: false));
+                End();
+            }
+            ImGui.PopID();
+        }
+        if (removed != null) plugin.RemovePlayerColor(removed);
+        if (Entry("joueur", "Ajouter un joueur", "Nom du joueur, puis Entrée", 40) is { } added)
+            plugin.SetPlayerColor(added, Tip.Mist);
+
+        Group("Joueurs masqués", Cfg.MutedPlayers.Count == 0 ? "personne" : Cfg.MutedPlayers.Count.ToString());
+        if (Cfg.MutedPlayers.Count == 0) Note("Un clic sur le nom d'un joueur dans le chat permet de masquer ses messages. Personne d'autre ne le voit.");
+        string? unmuted = null;
+        foreach (var name in Cfg.MutedPlayers)
+            Command(name, "Ses messages réapparaissent dans le chat.", "Afficher", () => unmuted = name);
+        if (unmuted != null) plugin.UnmutePlayer(unmuted);
+
+        Group("Anti-spam", Cfg.SpamWords.Count == 0 ? "" : Cfg.SpamWords.Count == 1 ? "1 expression" : $"{Cfg.SpamWords.Count} expressions");
+        Toggle("Regrouper les messages répétés", "Le même message du même joueur devient une seule ligne, avec « x3 ».", Cfg.CollapseRepeats, D.CollapseRepeats, v =>
+        {
+            Cfg.CollapseRepeats = v;
+            plugin.FiltersChanged();
+        });
+        Words("spam", Cfg.SpamWords, "Masquer les messages qui contiennent…", "« gils pas chers », « wts »… puis Entrée. Majuscules et accents ne comptent pas.", 80, plugin.SpamRulesChanged);
+    }
+
+    // ------------------------------------------------------------------ Apparence
+
+    private static readonly ChatKind[] ColorKinds =
+    {
+        ChatKind.Say, ChatKind.Party, ChatKind.Alliance, ChatKind.FreeCompany, ChatKind.TellIncoming,
+        ChatKind.Linkshell1, ChatKind.CrossLinkshell1, ChatKind.Yell, ChatKind.Shout,
+    };
+
+    private void LookPage()
+    {
+        Group("Aperçu", "en direct");
+        if (Drawing) Preview();
+
+        Group("Messages");
+        Choice("Présentation", "Moderne : le nom au-dessus des messages. Compacte : tout sur une ligne.", new[] { "Moderne", "Compacte" }, (int)Cfg.Style, (int)D.Style, v => Cfg.Style = (ChatStyle)v);
+        Toggle("Afficher l'heure", "Une fois par minute, à gauche des messages.", Cfg.ShowTimestamps, D.ShowTimestamps, v => Cfg.ShowTimestamps = v);
+        Toggle("Afficher le canal", "Une petite étiquette (Groupe, Compagnie libre, LS1…) à côté du nom.", Cfg.ShowChannelTags, D.ShowChannelTags, v => Cfg.ShowChannelTags = v);
+        Toggle("Séparateurs", "Une ligne quand la date change.", Cfg.ShowSeparators, D.ShowSeparators, v => Cfg.ShowSeparators = v);
+        Slider("Écart entre les messages", "Les messages d'un même joueur, à la suite, restent collés.", Cfg.MessageSpacing, D.MessageSpacing, 0f, 20f, 1f, " px", v => Cfg.MessageSpacing = (int)MathF.Round(v));
+        Choice("Icône à côté du nom", NameIconHelp(Cfg.NameIcon), new[] { "Aucune", "Job", "Rôle", "Statut" }, (int)Cfg.NameIcon, (int)D.NameIcon, v => Cfg.NameIcon = (NameIconKind)v);
+        Slider("Taille de l'icône", "Par rapport à la hauteur du texte.", Cfg.JobIconHeight, D.JobIconHeight, 60f, 150f, 5f, " %", v => Cfg.JobIconHeight = v, Cfg.NameIcon != NameIconKind.None);
+
+        Group("Fond");
+        Percent("Opacité", "À 0, le fond du chat disparaît complètement.", Cfg.WindowOpacity, D.WindowOpacity, 0f, 100f, v => Cfg.WindowOpacity = v);
+        Percent("Opacité des réglages", "Pour cette fenêtre. À 0, seul son contenu reste visible.", Cfg.SettingsOpacity, D.SettingsOpacity, 0f, 100f, v => Cfg.SettingsOpacity = v);
+
+        Group("Texte");
+        Slider("Taille", "La taille du texte du chat.", Cfg.FontSize, D.FontSize, 10f, 36f, 1f, " px", v => Cfg.FontSize = v);
+        Toggle("Contour sombre", "Garde le texte lisible sur le décor, même sans fond.", Cfg.TextOutline, D.TextOutline, v => Cfg.TextOutline = v);
+        Percent("Intensité du contour", "Plus la valeur est haute, plus le texte se détache du décor.", Cfg.OutlineStrength, D.OutlineStrength, 10f, 100f, v => Cfg.OutlineStrength = v, Cfg.TextOutline);
+
+        Group("Couleurs");
+        Color("Texte secondaire", "L'heure des messages, les séparateurs de date et les compteurs (« x3 », messages épinglés).", Cfg.SecondaryColor, D.SecondaryColor, true, v =>
+        {
+            Cfg.SecondaryColor = v;
             plugin.Colors.Invalidate();
-            SaveSoon();
+        });
+        Toggle("Reprendre les couleurs du jeu", "Celles de Configuration des personnages > Chat. Une couleur choisie plus bas passe avant.", Cfg.UseGameColors, D.UseGameColors, v =>
+        {
+            Cfg.UseGameColors = v;
+            plugin.Colors.Invalidate();
+        });
+        foreach (var kind in ColorKinds)
+        {
+            if (!Begin(ChatKinds.Info(kind).Label, "La couleur de ce canal.", modified: Cfg.ChannelColors.ContainsKey(kind), reset: () =>
+                {
+                    Cfg.ChannelColors.Remove(kind);
+                    plugin.Colors.Invalidate();
+                })) continue;
+            Swatch("##couleur", plugin.Colors.Of(kind), true, v =>
+            {
+                Cfg.ChannelColors[kind] = v;
+                plugin.Colors.Invalidate();
+            });
+            End();
         }
     }
 
-    private static string NameIconDescription(NameIconKind kind) => kind switch
+    private static string NameIconHelp(NameIconKind kind) => kind switch
     {
         NameIconKind.Job => "Le job des membres du groupe et des joueurs à proximité, comme sur leur plaque.",
         NameIconKind.Role => "Tank, soigneur ou DPS (mêlée, distance, magie), pour le groupe et les joueurs à proximité.",
-        NameIconKind.Status => "Mentor, nouvel aventurier, absent... Seulement pour toi et les joueurs à proximité.",
+        NameIconKind.Status => "Mentor, nouvel aventurier, absent… Seulement pour soi et les joueurs à proximité.",
         _ => "Rien à côté des noms.",
     };
 
-    // =================================================================== Alertes
+    private MessageList? previewList;
+    private ChatFeed? previewFeed;
 
-    private void DrawAlertsPage()
+    /// <summary>Quelques faux messages, dessinés exactement comme dans le chat, sur un fond gris pour juger la transparence.</summary>
+    private void Preview()
     {
-        var changed = false;
-        var mentionsChanged = false;
-
-        SectionTitle("Mentions");
-        Block(() =>
-        {
-            if (ToggleRow("Me signaler quand on me cite", "Le message est surligné quand il contient ton nom ou ton prénom.", Cfg.MentionOwnName, v => Cfg.MentionOwnName = v))
-                mentionsChanged = true;
-
-            ImGui.TextUnformatted("Mots à surveiller");
-            TextDimmed("Le nom de ta compagnie, d'un raid... Seuls les mots entiers comptent.");
-            if (WordList("Word", Cfg.MentionWords, ref newWord, "Ajouter un mot...", 40))
-                mentionsChanged = true;
-        });
-
-        SectionTitle("Sons");
-        Block(() =>
-        {
-            changed |= ToggleRow("Son à la réception d'un message privé", null, Cfg.SoundOnTell, v => Cfg.SoundOnTell = v);
-            changed |= ToggleRow("Son quand on me cite", null, Cfg.SoundOnMention, v => Cfg.SoundOnMention = v);
-            changed |= ToggleRow("Clignoter dans la barre des tâches", "À la réception d'un message privé, quand tu es sur une autre fenêtre.", Cfg.FlashOnTell, v => Cfg.FlashOnTell = v);
-
-            var sliderW = 190f * S;
-            SettingRow("Son utilisé", "Les sons du jeu, de <se.1> à <se.16>.", sliderW + 4f * S + FrameH, () =>
-            {
-                var sound = Cfg.AlertSound;
-                ImGui.SetNextItemWidth(sliderW);
-                if (ImGui.SliderInt("##alertSound", ref sound, 1, 16))
-                {
-                    Cfg.AlertSound = sound;
-                    changed = true;
-                }
-
-                // Le son se fait entendre une fois le curseur relâché, puis d'un clic sur le haut-parleur.
-                if (ImGui.IsItemDeactivatedAfterEdit())
-                    GameChat.PlayAlert(Cfg.AlertSound);
-
-                ImGui.SameLine(0, 4f * S);
-                if (IconButton("##playSound", FontAwesomeIcon.VolumeUp))
-                    GameChat.PlayAlert(Cfg.AlertSound);
-            });
-        });
-
-        ResetPageButton("##resetAlerts", () =>
-        {
-            var d = new Configuration();
-            Cfg.MentionOwnName = d.MentionOwnName;
-            Cfg.SoundOnTell = d.SoundOnTell;
-            Cfg.SoundOnMention = d.SoundOnMention;
-            Cfg.FlashOnTell = d.FlashOnTell;
-            Cfg.AlertSound = d.AlertSound;
-            plugin.RefreshMentions();
-        });
-
-        if (mentionsChanged)
-        {
-            plugin.RefreshMentions();
-            changed = true;
-        }
-
-        if (changed)
-            SaveSoon();
+        previewList ??= new MessageList(plugin) { Interactive = false };
+        previewFeed ??= PreviewFeed();
+        using var font = plugin.ChatFont()?.Push();
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.ScrollbarSize, 6f * S);
+        var listH = previewList.LastContentHeight > 0f ? previewList.LastContentHeight : ImGui.GetTextLineHeight() * 7f;
+        var edge = ChatWindow.EdgeMargin * S;
+        var inset = P(17f);
+        if (!Block(MathF.Round(listH + 2f + (edge + inset) * 2f), out var min, out var width)) return;
+        var after = ImGui.GetCursorScreenPos();
+        var max = new Vector2(min.X + width, after.Y);
+        var drawList = ImGui.GetWindowDrawList();
+        drawList.AddRectFilled(min, max, Col(new Vector4(0.24f, 0.24f, 0.26f, 1f)));
+        var chatMin = min + new Vector2(inset);
+        var chatMax = max - new Vector2(inset);
+        drawList.AddRectFilled(chatMin, chatMax, Col(ChatWindow.WindowBg with { W = Math.Clamp(Cfg.WindowOpacity, 0f, 1f) }));
+        drawList.AddRect(chatMin, chatMax, Col(Tip.Rule), 0f, ImDrawFlags.None, 1f);
+        ChatWindow.DrawMessagesPanelAt(previewList, previewFeed, chatMin + new Vector2(edge), chatMax - new Vector2(edge), Cfg.WindowOpacity);
+        ImGui.SetCursorScreenPos(after);
     }
 
-    /// <summary>Une liste de mots avec une croix pour en retirer un, puis un champ pour en ajouter. Renvoie vrai si elle a changé.</summary>
-    private bool WordList(string id, List<string> words, ref string draft, string hint, int maxLength)
+    private static ChatFeed PreviewFeed()
     {
-        var changed = false;
-        string? removed = null;
-        foreach (var word in words)
-        {
-            Row(() => ImGui.TextUnformatted(word), FrameH, () =>
-            {
-                if (IconButton($"##rm{id}{word}", FontAwesomeIcon.Times, hoverColor: Danger))
-                    removed = word;
-            });
-        }
+        var now = DateTime.UtcNow;
+        var yesterday = DateTime.Today.AddDays(-1).AddHours(21).AddMinutes(14).ToUniversalTime();
 
-        if (removed != null)
-        {
-            words.Remove(removed);
-            changed = true;
-        }
+        var log = new ChatLog();
+        log.Add(PreviewLine(yesterday, ChatKind.FreeCompany, "Lyra Sunfall", 24, 27, "Bonne soirée à tous, à demain !"));
+        log.Add(PreviewLine(now.AddMinutes(-12), ChatKind.Party, "Kaël Ardent", 21, 0, "Je pull dans 5 secondes."));
+        log.Add(PreviewLine(now.AddMinutes(-12), ChatKind.Party, "Kaël Ardent", 21, 0, "Pensez aux réductions de dégâts."));
+        log.Add(PreviewLine(now.AddMinutes(-3), ChatKind.TellIncoming, "Mira Ombrelune", 38, 32, "Tu viens au raid ce soir ?"));
 
-        ImGui.SetNextItemWidth(260f * S);
-        var entered = ImGui.InputTextWithHint($"##new{id}", hint, ref draft, maxLength, ImGuiInputTextFlags.EnterReturnsTrue);
-        ImGui.SameLine();
-        if ((ImGui.Button($"Ajouter##{id}") || entered) && draft.Trim().Length > 0)
+        var feed = new ChatFeed(new ChatTabSettings
         {
-            words.Add(draft.Trim());
-            draft = string.Empty;
-            changed = true;
-        }
-
-        return changed;
+            Name = "Aperçu",
+            Kinds = new List<ChatKind> { ChatKind.FreeCompany, ChatKind.Party, ChatKind.TellIncoming },
+        });
+        feed.Update(log, 0, _ => false);
+        return feed;
     }
 
-    // =================================================================== Joueurs
-
-    private void DrawPlayersPage()
+    private static ChatLine PreviewLine(DateTime timeUtc, ChatKind kind, string author, uint job, uint status, string text)
     {
-        var changed = false;
-
-        SectionTitle("Couleur par joueur");
-        Block(() =>
+        var link = ChatLink.Player(author, string.Empty);
+        return new ChatLine
         {
-            TextDimmed("Pour repérer tes amis ou ton groupe statique. Clique aussi sur un nom dans le chat pour lui choisir une couleur.");
-
-            string? removed = null;
-            foreach (var (name, color) in Cfg.PlayerColors.ToList())
-            {
-                var edited = new Vector3(color.X, color.Y, color.Z);
-                Row(() => ImGui.TextColored(color with { W = 1f }, name), FrameH * 2f + 4f * S, () =>
-                {
-                    if (ImGui.ColorEdit3($"##playerColor{name}", ref edited, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel))
-                        plugin.SetPlayerColor(name, new Vector4(edited, 1f), save: false);
-                    if (ImGui.IsItemDeactivatedAfterEdit())
-                        changed = true;
-
-                    ImGui.SameLine(0, 4f * S);
-                    if (IconButton($"##rmPlayerColor{name}", FontAwesomeIcon.Times, hoverColor: Danger))
-                        removed = name;
-                });
-            }
-
-            if (removed != null)
-                plugin.RemovePlayerColor(removed);
-
-            ImGui.SetNextItemWidth(260f * S);
-            var entered = ImGui.InputTextWithHint("##newPlayerColor", "Nom du joueur...", ref newColorPlayer, 40, ImGuiInputTextFlags.EnterReturnsTrue);
-            ImGui.SameLine();
-            if ((ImGui.Button("Ajouter##playerColor") || entered) && newColorPlayer.Trim().Length > 0)
-            {
-                plugin.SetPlayerColor(newColorPlayer.Trim(), Tip.Mist);
-                newColorPlayer = string.Empty;
-            }
-        });
-
-        SectionTitle("Joueurs masqués");
-        Block(() =>
-        {
-            if (Cfg.MutedPlayers.Count == 0)
-            {
-                TextDimmed("Personne. Clique sur le nom d'un joueur dans le chat pour masquer ses messages (toi seul ne les vois plus).");
-                return;
-            }
-
-            string? unmuted = null;
-            foreach (var name in Cfg.MutedPlayers)
-            {
-                Row(() => ImGui.TextUnformatted(name), FrameH, () =>
-                {
-                    if (IconButton($"##unmute{name}", FontAwesomeIcon.Times))
-                        unmuted = name;
-                });
-            }
-
-            if (unmuted != null)
-                plugin.UnmutePlayer(unmuted);
-        });
-
-        if (changed)
-            SaveSoon();
+            TimeUtc = timeUtc,
+            Kind = kind,
+            Author = link,
+            AuthorJob = job,
+            AuthorStatus = status,
+            Sender = { new ChatSpan(author, link: link) },
+            Body = { new ChatSpan(text) },
+            FromHistory = true,
+        };
     }
-
-    // =================================================================== Anti-spam et historique
-
-    private void DrawHistoryPage()
-    {
-        var changed = false;
-
-        SectionTitle("Anti-spam");
-        Block(() =>
-        {
-            if (ToggleRow("Regrouper les messages répétés", "Le même message du même joueur devient une seule ligne, avec « x3 ».", Cfg.CollapseRepeats, v => Cfg.CollapseRepeats = v))
-            {
-                plugin.FiltersChanged();
-                changed = true;
-            }
-
-            ImGui.TextUnformatted("Masquer les messages qui contiennent");
-            TextDimmed("Un mot ou une expression : « gils pas chers », « wts »... Sans tenir compte des majuscules ni des accents.");
-            if (WordList("Spam", Cfg.SpamWords, ref newSpamWord, "Ajouter un mot ou une expression...", 80))
-            {
-                plugin.SpamRulesChanged();
-                changed = true;
-            }
-        });
-
-        SectionTitle("Historique");
-        Block(() =>
-        {
-            changed |= ToggleRow("Garder les messages entre deux sessions", "Sur ton PC uniquement, un fichier par personnage. Le combat n'est jamais enregistré.", Cfg.KeepHistory, v => Cfg.KeepHistory = v);
-            using (ImRaii.Disabled(!Cfg.KeepHistory))
-                changed |= SliderIntRow("Messages relus au lancement", null, Cfg.HistoryLines, 100, 5000, v => Cfg.HistoryLines = v);
-            changed |= SliderIntRow("Messages gardés en mémoire", "Au-delà, les plus anciens sont retirés (le combat en premier).", Cfg.MemoryLines, 1000, 30000, v =>
-            {
-                Cfg.MemoryLines = v;
-                plugin.Messages.Capacity = v;
-            });
-
-            const string clear = "Effacer tous les messages";
-            if (FancyButton("##clearHistory", clear, FontAwesomeIcon.Trash, ButtonSize(clear, FontAwesomeIcon.Trash), primary: false, danger: true))
-                AskConfirm("Tout effacer, fichier compris", FontAwesomeIcon.Trash, plugin.ClearMessages);
-        });
-
-        ResetPageButton("##resetHistory", () =>
-        {
-            var d = new Configuration();
-            Cfg.CollapseRepeats = d.CollapseRepeats;
-            Cfg.KeepHistory = d.KeepHistory;
-            Cfg.HistoryLines = d.HistoryLines;
-            Cfg.MemoryLines = d.MemoryLines;
-            plugin.Messages.Capacity = d.MemoryLines;
-            plugin.FiltersChanged();
-        });
-
-        if (changed)
-            SaveSoon();
-    }
-
 }
