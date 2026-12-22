@@ -66,7 +66,7 @@ public sealed partial class ChatWindow
                 var width = MathF.Max(4f, MathF.Floor((TabWidth(plugin.Feeds[i], fit.Padding) + 1f) * shrink) - 1f);
                 DrawTab(i, new Vector2(x, Frame), new Vector2(width, cell), i == activeIndex, fit.Padding * shrink);
                 // Filet vertical à droite de chaque onglet.
-                drawList.AddRectFilled(origin + new Vector2(x + width, Frame), origin + new Vector2(x + width + 1f, Frame + cell), Col(Tip.Rule));
+                drawList.AddRectFilled(origin + new Vector2(x + width, Frame), origin + new Vector2(x + width + 1f, Frame + cell), Col(Tip.CellRule));
                 x += width + 1f;
             }
         }
@@ -163,7 +163,7 @@ public sealed partial class ChatWindow
         min = new Vector2(MathF.Round(min.X), MathF.Round(min.Y));
         var side = BadgeSide;
         var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(min, min + new Vector2(side), Col(Tip.Amber));
+        drawList.AddRectFilled(min, min + new Vector2(side), Col(Tip.Notice), Tip.PillRadius);
         using (Tip.Fonts.Push(true, BadgeFontPx))
         {
             drawList.AddText(Tip.CenterText(min, min + new Vector2(side), text), Col(Tip.Carbon), text);
@@ -184,9 +184,9 @@ public sealed partial class ChatWindow
         // Onglet affiché : la case s'inverse. Survolé : un léger voile.
         var hovered = ImGui.IsItemHovered();
         if (active)
-            drawList.AddRectFilled(min, max, Col(Tip.Mist));
+            Tip.Cell(drawList, min, max, Tip.Mist);
         else if (hovered)
-            drawList.AddRectFilled(min, max, Col(HoverOverlay));
+            Tip.Cell(drawList, min, max, HoverOverlay);
 
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
         {

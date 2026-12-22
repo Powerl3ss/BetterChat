@@ -387,7 +387,7 @@ public sealed class MessageList
         if (line.Mentioned || line.Kind == ChatKind.TellIncoming)
         {
             // Une mention demande une réponse : ambre, la seule couleur du style.
-            var mark = line.Mentioned ? Tip.Amber : plugin.Colors.Of(line.Kind);
+            var mark = line.Mentioned ? Tip.Notice : plugin.Colors.Of(line.Kind);
             drawList.AddRectFilled(rowMin, rowMax, Col(mark with { W = 0.10f }));
             drawList.AddRectFilled(rowMin, new Vector2(rowMin.X + Tip.R(3f), rowMax.Y), Col(mark with { W = 0.85f }));
         }
@@ -579,8 +579,8 @@ public sealed class MessageList
             var pillMin = new Vector2(x, pos.Y + Tip.R(1f));
             var pillMax = new Vector2(x + tagW + Tip.R(10f), pos.Y + lineHeight - Tip.R(1f));
             // Comme avant : un fond très léger de la couleur du canal, avec un filet de la même couleur.
-            drawList.AddRectFilled(pillMin, pillMax, Col(channel with { W = 0.14f }));
-            drawList.AddRect(pillMin, pillMax, Col(channel with { W = 0.45f }), 0f, ImDrawFlags.None, 1f);
+            drawList.AddRectFilled(pillMin, pillMax, Col(channel with { W = 0.14f }), Tip.PillRadius);
+            drawList.AddRect(pillMin, pillMax, Col(channel with { W = 0.45f }), Tip.PillRadius, ImDrawFlags.None, 1f);
             DrawOutlinedText(drawList, new Vector2(x + Tip.R(5f), pos.Y), channel, tag);
         }
     }
@@ -1441,8 +1441,8 @@ public sealed class MessageList
         if (hovered)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
-        var news = Tip.Amber;
-        var rounding = Tip.Rounding;
+        var news = Tip.News;
+        var rounding = Tip.ControlRadius;
         var drawList = ImGui.GetWindowDrawList();
 
         using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, MathF.Max(jumpReveal, 0.001f) * ImGui.GetStyle().Alpha))

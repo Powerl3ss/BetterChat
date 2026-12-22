@@ -77,11 +77,11 @@ public sealed partial class ChatWindow
         var drawList = ImGui.GetWindowDrawList();
         // Puce à angles vifs : cerclée d'un filet, inversée (fond clair) quand la conversation est ouverte.
         if (selected)
-            drawList.AddRectFilled(min, min + new Vector2(width, height), Col(Tip.Mist));
+            drawList.AddRectFilled(min, min + new Vector2(width, height), Col(Tip.Mist), Tip.ControlRadius);
         else
         {
-            if (hovered) drawList.AddRectFilled(min, min + new Vector2(width, height), Col(HoverOverlay));
-            drawList.AddRect(min, min + new Vector2(width, height), Col(Line), 0f, ImDrawFlags.None, 1f);
+            if (hovered) drawList.AddRectFilled(min, min + new Vector2(width, height), Col(HoverOverlay), Tip.ControlRadius);
+            drawList.AddRect(min, min + new Vector2(width, height), Col(Line), Tip.ControlRadius, ImDrawFlags.None, 1f);
         }
 
         // Le nom au centre de la puce ; avec un compte, c'est l'ensemble des deux qui l'est.

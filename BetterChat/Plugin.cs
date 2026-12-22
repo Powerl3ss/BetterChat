@@ -23,6 +23,7 @@ namespace BetterChat;
 
 public sealed class Plugin : IDalamudPlugin
 {
+    private readonly BetterChat.Windows.ThemeLink theme;
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
@@ -141,6 +142,7 @@ public sealed class Plugin : IDalamudPlugin
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         // Infobulles : même style dans les trois plugins, avec la couleur d'accent choisie.
         BetterChat.Windows.Tip.Fonts.Init(PluginInterface.UiBuilder.FontAtlas);
+        theme = new BetterChat.Windows.ThemeLink(PluginInterface, Configuration, Configuration.Save);
         if (Configuration.Tabs.Count == 0)
             Configuration.Tabs = ChatTabPresets.Default();
 
@@ -197,6 +199,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         Look.Dispose();
+        theme.Dispose();
         BetterChat.Windows.Tip.Fonts.Dispose();
         Framework.Update -= OnFrameworkUpdate;
         ChatGui.ChatMessageUnhandled -= OnChatMessage;

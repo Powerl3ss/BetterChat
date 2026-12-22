@@ -22,14 +22,14 @@ public sealed partial class ChatWindow : Window, IDisposable
 
     // Palette commune avec les réglages.
     // Style commun à tous les plugins (voir Tip) : carbone, clair, gris, filets ; l'ambre pour ce qui alerte.
-    internal static readonly Vector4 WindowBg = Tip.Carbon;
-    internal static readonly Vector4 HoverOverlay = Tip.RowHover;
-    internal static readonly Vector4 MessageHover = Tip.Mist with { W = 0.07f };
-    internal static readonly Vector4 Line = Tip.Rule;
-    internal static readonly Vector4 TextMain = Tip.Mist;
-    internal static readonly Vector4 TextDim = Tip.Graphite;
-    internal static readonly Vector4 Danger = Tip.Amber;
-    internal static readonly Vector4 PopupBg = Tip.Background;
+    internal static Vector4 WindowBg => Tip.Carbon;
+    internal static Vector4 HoverOverlay => Tip.RowHover;
+    internal static Vector4 MessageHover => Tip.Mist with { W = 0.07f };
+    internal static Vector4 Line => Tip.Rule;
+    internal static Vector4 TextMain => Tip.Mist;
+    internal static Vector4 TextDim => Tip.Graphite;
+    internal static Vector4 Danger => Tip.Amber;
+    internal static Vector4 PopupBg => Tip.Background;
 
     // Marge commune à gauche et à droite : onglets, messages, saisie et icônes s'alignent dessus.
     internal const float EdgeMargin = 10f;
@@ -128,14 +128,14 @@ public sealed partial class ChatWindow : Window, IDisposable
     {
         Frame = cfg.HudBorder ? 1f : 0f;
         style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
-                      .Push(ImGuiStyleVar.WindowRounding, 0f)
+                      .Push(ImGuiStyleVar.WindowRounding, Tip.WindowRadius)
                       .Push(ImGuiStyleVar.WindowBorderSize, Frame)
                       .Push(ImGuiStyleVar.ScrollbarSize, 6f * S)
-                      .Push(ImGuiStyleVar.ScrollbarRounding, 0f)
-                      .Push(ImGuiStyleVar.PopupRounding, 0f)
+                      .Push(ImGuiStyleVar.ScrollbarRounding, Tip.PillRadius)
+                      .Push(ImGuiStyleVar.PopupRounding, Tip.WindowRadius)
                       .Push(ImGuiStyleVar.FrameRounding, 0f);
         colors = ImRaii.PushColor(ImGuiCol.WindowBg, WindowBg with { W = Math.Clamp(cfg.WindowOpacity, 0f, 1f) })
-                       .Push(ImGuiCol.Border, SettingsPanel.HudHighlighted ? Tip.Amber : Tip.Rule)
+                       .Push(ImGuiCol.Border, SettingsPanel.HudHighlighted ? Tip.Mark : Tip.Rule)
                        .Push(ImGuiCol.ChildBg, Vector4.Zero)
                        .Push(ImGuiCol.PopupBg, PopupBg)
                        .Push(ImGuiCol.ScrollbarBg, Vector4.Zero)
@@ -308,7 +308,7 @@ public sealed partial class ChatWindow : Window, IDisposable
             ImGui.SetCursorPos(new Vector2(x, top));
             if (IconButton(id, icon, cell, active, cellWidth))
                 click();
-            drawList.AddRectFilled(origin + new Vector2(x - 1f, top), origin + new Vector2(x, top + cell), Col(Tip.Rule));
+            drawList.AddRectFilled(origin + new Vector2(x - 1f, top), origin + new Vector2(x, top + cell), Col(Tip.CellRule));
             x -= cellWidth + 1f;
         }
         return x + cellWidth;
@@ -334,9 +334,9 @@ public sealed partial class ChatWindow : Window, IDisposable
 
         // Une case : le fond remplit exactement le bouton. Actif, il s'inverse (fond clair, icône sombre).
         if (active)
-            drawList.AddRectFilled(min, min + box, Col(Tip.Mist));
+            Tip.Cell(drawList, min, min + box, Tip.Mist);
         else if (hovered)
-            drawList.AddRectFilled(min, min + box, Col(HoverOverlay));
+            Tip.Cell(drawList, min, min + box, HoverOverlay);
 
         // Hors survol, un gris plus clair quand le contraste est activé : il se détache mieux du décor.
         var idle = Cfg.TextOutline ? Vector4.Lerp(TextDim, TextMain, 0.6f) : TextDim;

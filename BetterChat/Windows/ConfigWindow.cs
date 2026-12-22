@@ -358,6 +358,7 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
 
     private void LookPage()
     {
+        ThemeRows();
         var look = plugin.Look;
         Group("Tous les plugins");
         Toggle("Même apparence partout", "Un réglage changé ici change aussi dans DailyToDo, BigBrother, Pomme et BetterChat, s'ils sont installés.",
@@ -433,8 +434,8 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
         drawList.AddRectFilled(min, max, Col(Tip.Scene));
         var chatMin = min + new Vector2(inset);
         var chatMax = max - new Vector2(inset);
-        drawList.AddRectFilled(chatMin, chatMax, Col(ChatWindow.WindowBg with { W = Math.Clamp(Cfg.WindowOpacity, 0f, 1f) }));
-        if (Cfg.HudBorder) drawList.AddRect(chatMin, chatMax, Col(Tip.Rule), 0f, ImDrawFlags.None, 1f);
+        drawList.AddRectFilled(chatMin, chatMax, Col(ChatWindow.WindowBg with { W = Math.Clamp(Cfg.WindowOpacity, 0f, 1f) }), Tip.WindowRadius);
+        if (Cfg.HudBorder) drawList.AddRect(chatMin, chatMax, Col(Tip.Rule), Tip.WindowRadius, ImDrawFlags.None, 1f);
         ChatWindow.DrawMessagesPanelAt(previewList, previewFeed, chatMin + new Vector2(edge), chatMax - new Vector2(edge), Cfg.WindowOpacity);
         ImGui.SetCursorScreenPos(after);
     }

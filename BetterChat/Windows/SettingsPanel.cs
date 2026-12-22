@@ -15,8 +15,8 @@ namespace BetterChat.Windows;
 
 /// <summary>
 /// La fenêtre de réglages commune à tous les plugins (fichier identique partout, sauf l'espace de noms) : à gauche les
-/// plugins installés, en haut les onglets, une ligne de 34 px par réglage, l'explication en bas au survol. Un carré
-/// ambre marque un réglage modifié et le remet par défaut.
+/// plugins installés, en haut les onglets, une ligne de 34 px par réglage, l'explication en bas au survol. Un repère
+/// de couleur marque un réglage modifié et le remet par défaut.
 ///
 /// Chaque plugin décrit ses onglets dans <see cref="DrawTab"/>. La même description sert à dessiner, à compter les
 /// réglages modifiés, à tout rétablir et à chercher : les lignes savent dans quel passage elles sont.
@@ -26,7 +26,7 @@ internal abstract class SettingsPanel : Window, IDisposable
     private enum Pass { Draw, Count, Reset }
 
     private const string OpenGate = "Powerl3ss.Reglages.Ouvrir.";
-    private const string IdleHelp = "Survoler un réglage pour voir ce qu'il fait. Le carré ambre marque un réglage modifié : un clic le remet par défaut.";
+    private const string IdleHelp = "Survoler un réglage pour voir ce qu'il fait. Le repère à gauche marque un réglage modifié : un clic le remet par défaut.";
 
     // Le logo de chaque plugin, dans une grille de 38 : des traits, et un carré ambre de 6.
     private static readonly (string Id, float[][] Lines, Vector2 Dot)[] Family =
@@ -54,9 +54,8 @@ internal abstract class SettingsPanel : Window, IDisposable
         return points;
     }
 
-    private static readonly Vector4 FieldBorder = Tip.Field;
-    private static readonly Vector4 TrackOn = Tip.Track;
-    private static readonly Vector4 BandBg = Tip.Mist with { W = 0.06f };
+    private static Vector4 FieldBorder => Tip.Field;
+    private static Vector4 TrackOn => Tip.Track;
 
     private readonly IDalamudPluginInterface pi;
     private readonly Action save;
@@ -235,10 +234,16 @@ internal abstract class SettingsPanel : Window, IDisposable
         }
     }
 
-    private static void Fill(Vector2 min, Vector2 max, Vector4 color) => ImGui.GetWindowDrawList().AddRectFilled(min, max, Col(color));
+    private static void Fill(Vector2 min, Vector2 max, Vector4 color, float radius = 0f) =>
+        ImGui.GetWindowDrawList().AddRectFilled(min, max, Col(color), radius);
 
-    private static void Frame(Vector2 min, Vector2 max, Vector4 color) =>
-        ImGui.GetWindowDrawList().AddRect(min, max, Col(color), 0f, ImDrawFlags.None, 1f);
+    /// <summary>Le fond d'une case active ou survolée.</summary>
+    private static void CellFill(Vector2 min, Vector2 max, Vector4 color) => Tip.Cell(ImGui.GetWindowDrawList(), min, max, color);
+
+    private static void Frame(Vector2 min, Vector2 max, Vector4 color) => Frame(min, max, color, Tip.ControlRadius);
+
+    private static void Frame(Vector2 min, Vector2 max, Vector4 color, float radius) =>
+        ImGui.GetWindowDrawList().AddRect(min, max, Col(color), radius, ImDrawFlags.None, 1f);
 
     // ------------------------------------------------------------------ Fenêtre
 
@@ -264,7 +269,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         }
 
         windowStyle = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
-                            .Push(ImGuiStyleVar.WindowRounding, 0f)
+                            .Push(ImGuiStyleVar.WindowRounding, Tip.WindowRadius)
                             .Push(ImGuiStyleVar.WindowBorderSize, 1f);
         windowColors = ImRaii.PushColor(ImGuiCol.WindowBg, Tip.Background)
                              .Push(ImGuiCol.Border, Tip.Rule)
@@ -291,8 +296,8 @@ internal abstract class SettingsPanel : Window, IDisposable
                                 .Push(ImGuiStyleVar.FrameBorderSize, 0f)
                                 .Push(ImGuiStyleVar.FrameRounding, 0f)
                                 .Push(ImGuiStyleVar.ChildRounding, 0f)
-                                .Push(ImGuiStyleVar.PopupRounding, 0f)
-                                .Push(ImGuiStyleVar.ScrollbarRounding, 0f)
+                                .Push(ImGuiStyleVar.PopupRounding, Tip.WindowRadius)
+                                .Push(ImGuiStyleVar.ScrollbarRounding, Tip.PillRadius)
                                 .Push(ImGuiStyleVar.ScrollbarSize, P(8f));
         using var colors = ImRaii.PushColor(ImGuiCol.Text, Tip.Mist)
                                  .Push(ImGuiCol.TextDisabled, Tip.Graphite)
@@ -409,10 +414,9 @@ internal abstract class SettingsPanel : Window, IDisposable
             ImGui.SetCursorScreenPos(a);
             var clicked = ImGui.InvisibleButton("##plugin" + id, b - a);
             var hovered = ImGui.IsItemHovered();
-            if (active) Fill(a, b, Tip.Mist);
-            else if (hovered) Fill(a, b, Tip.RowHover);
+            if (active || hovered) Tip.Fill(ImGui.GetWindowDrawList(), a, b, active ? Tip.RowActive : Tip.RowHover);
             Fill(new Vector2(a.X, b.Y), new Vector2(b.X, b.Y + 1f), Tip.RuleSoft);
-            DrawLogo(lines, dot, (a + b) / 2f, active ? Tip.Carbon : Tip.Mist);
+            DrawLogo(lines, dot, (a + b) / 2f, active ? Tip.RowInk : Tip.Mist);
             if (hovered) Tip.Show(id);
             if (clicked && !active) SwitchTo(id);
             y += cell + 1f;
@@ -450,7 +454,7 @@ internal abstract class SettingsPanel : Window, IDisposable
                 drawList.PathLineTo(origin + At(line, i) + new Vector2(0.5f));
             drawList.PathStroke(Col(color), ImDrawFlags.None, MathF.Max(1f, 1.3f * S));
         }
-        drawList.AddRectFilled(origin + square, origin + square + new Vector2(side), Col(Tip.Amber));
+        drawList.AddRectFilled(origin + square, origin + square + new Vector2(side), Col(Tip.Mark));
     }
 
     /// <summary>Passe la main à un autre plugin de la famille, à la même place.</summary>
@@ -511,7 +515,9 @@ internal abstract class SettingsPanel : Window, IDisposable
         }
 
         // Les onglets se resserrent quand la fenêtre est étroite, pour que tous les noms restent entiers.
-        var nameW = ImGui.CalcTextSize(self).X;
+        float nameW;
+        using (Tip.Fonts.PushTitle(P(17f)))
+            nameW = ImGui.CalcTextSize(self).X;
         var badges = new float[Tabs.Count];
         var text = nameW;
         for (var i = 0; i < Tabs.Count; i++)
@@ -521,9 +527,10 @@ internal abstract class SettingsPanel : Window, IDisposable
         }
         var pad = Math.Clamp(MathF.Floor((room - text - Tabs.Count - 1f) / (2f * (Tabs.Count + 1))), P(5f), P(17f));
 
-        TextAt(min.X + pad, middle, self, Tip.Mist);
+        using (Tip.Fonts.PushTitle(P(17f)))
+            TextAt(min.X + pad, middle, self, Tip.Mist);
         x = min.X + nameW + pad * 2f;
-        Fill(new Vector2(MathF.Round(x), min.Y), new Vector2(MathF.Round(x) + 1f, min.Y + h), Tip.Rule);
+        Fill(new Vector2(MathF.Round(x), min.Y), new Vector2(MathF.Round(x) + 1f, min.Y + h), Tip.CellRule);
         x = MathF.Round(x) + 1f;
         for (var i = 0; i < Tabs.Count; i++)
         {
@@ -534,12 +541,12 @@ internal abstract class SettingsPanel : Window, IDisposable
             ImGui.SetCursorScreenPos(a);
             if (ImGui.InvisibleButton($"##tab{i}", b - a)) Select(i);
             var active = i == tab;
-            if (active) Fill(a, b, Tip.Mist);
-            else if (ImGui.IsItemHovered()) Fill(a, b, Tip.RowHover);
+            if (active) CellFill(a, b, Tip.Mist);
+            else if (ImGui.IsItemHovered()) CellFill(a, b, Tip.RowHover);
             // Le nom est au centre ; avec un compte, c'est l'ensemble des deux qui l'est.
             TextIn(a, new Vector2(b.X - badges[i], b.Y), label, active ? Tip.Carbon : Tip.Mist);
             if (counts[i] > 0) Badge(new Vector2(b.X - pad - BadgeWidth(counts[i]), middle), counts[i]);
-            Fill(new Vector2(b.X, min.Y), new Vector2(b.X + 1f, b.Y), Tip.Rule);
+            Fill(new Vector2(b.X, min.Y), new Vector2(b.X + 1f, b.Y), Tip.CellRule);
             x = b.X + 1f;
         }
     }
@@ -556,7 +563,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         var half = MathF.Round(P(15f) / 2f);
         var min = new Vector2(MathF.Round(leftMiddle.X), MathF.Round(leftMiddle.Y) - half);
         var w = MathF.Round(ImGui.CalcTextSize(count.ToString()).X + P(8f));
-        Fill(min, min + new Vector2(w, half * 2f), Tip.Amber);
+        Fill(min, min + new Vector2(w, half * 2f), Tip.Notice, Tip.PillRadius);
         TextIn(min, min + new Vector2(w, half * 2f), count.ToString(), Tip.Carbon);
     }
 
@@ -566,10 +573,10 @@ internal abstract class SettingsPanel : Window, IDisposable
         ImGui.SetCursorScreenPos(min);
         var clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
-        if (active) Fill(min, min + size, Tip.Mist);
-        else if (hovered) Fill(min, min + size, Tip.RowHover);
+        if (active) CellFill(min, min + size, Tip.Mist);
+        else if (hovered) CellFill(min, min + size, Tip.RowHover);
         IconAt(icon, min + size / 2f, active ? Tip.Carbon : hovered ? Tip.Mist : Tip.Graphite);
-        Fill(new Vector2(min.X - 1f, min.Y), new Vector2(min.X, min.Y + size.Y), Tip.Rule);
+        Fill(new Vector2(min.X - 1f, min.Y), new Vector2(min.X, min.Y + size.Y), Tip.CellRule);
         return clicked;
     }
 
@@ -650,7 +657,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         var min = ImGui.GetCursorScreenPos();
         var size = new Vector2(ImGui.GetContentRegionAvail().X, H);
         ImGui.Dummy(size);
-        Fill(min, min + size, BandBg);
+        Fill(min, min + size, Tip.Band);
         using var font = Tip.Fonts.Push(true, P(15f));
         var middle = min.Y + size.Y / 2f;
         // Petites lettres, sauf les sigles.
@@ -739,7 +746,7 @@ internal abstract class SettingsPanel : Window, IDisposable
             var hovered = ImGui.IsItemHovered();
             var side = P(hovered ? 12f : 8f);
             var at = new Vector2(MathF.Round(rowMin.X + (Gutter - side) / 2f), MathF.Round(rowMin.Y + (H - side) / 2f));
-            Fill(at, at + new Vector2(side), Tip.Amber);
+            Fill(at, at + new Vector2(side), Tip.Mark, Tip.PillRadius);
             if (hovered) Tip.Show("Remettre par défaut");
         }
         return true;
@@ -786,7 +793,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         using var off = ImRaii.Disabled(!on);
         var clicked = ImGui.InvisibleButton(id, new Vector2(H, H));
         var hovered = ImGui.IsItemHovered();
-        if (hovered) Fill(min, min + new Vector2(H, H), danger ? Tip.Amber with { W = 0.18f } : Tip.RowHover);
+        if (hovered) CellFill(min, min + new Vector2(H, H), danger ? Tip.Amber with { W = 0.18f } : Tip.RowHover);
         IconAt(icon, min + new Vector2(H, H) / 2f, hovered ? danger ? Tip.Amber : Tip.Mist : Tip.Graphite, 13f);
         if (hovered && tip != null) Tip.Show(tip);
         return clicked;
@@ -816,7 +823,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         var held = ImGui.IsItemActive();
         var hovered = ImGui.IsItemHovered();
         rowLeft = MathF.Max(rowLeft, min.X + H + P(8f));
-        if (hovered || held) Fill(min, min + new Vector2(H, H), Tip.RowHover);
+        if (hovered || held) CellFill(min, min + new Vector2(H, H), Tip.RowHover);
         return (clicked, held, hovered, min + new Vector2(H, H) / 2f);
     }
 
@@ -843,8 +850,8 @@ internal abstract class SettingsPanel : Window, IDisposable
         var (clicked, _, hovered, center) = LeadCell(id, index);
         var half = P(6f);
         var min = new Vector2(MathF.Round(center.X) - half, MathF.Round(center.Y) - half);
-        if (value) Fill(min, min + new Vector2(half * 2f), Tip.Mist);
-        else Frame(min, min + new Vector2(half * 2f), hovered ? Tip.Mist : Tip.Graphite);
+        if (value) Fill(min, min + new Vector2(half * 2f), Tip.Done, Tip.CheckRadius);
+        else Frame(min, min + new Vector2(half * 2f), hovered ? Tip.Mist : Tip.Graphite, Tip.CheckRadius);
         if (hovered) Tip.Show(tip);
         return clicked;
     }
@@ -887,7 +894,11 @@ internal abstract class SettingsPanel : Window, IDisposable
         ImGui.SetCursorScreenPos(new Vector2(min.X, rowMin.Y));
         var clicked = ImGui.InvisibleButton(id, new Vector2(size.X, H));
         var hovered = ImGui.IsItemHovered();
-        if (value)
+        if (Tip.Soft)
+        {
+            Tip.SoftSwitch(ImGui.GetWindowDrawList(), min, min + size, value ? 1f : 0f, hovered);
+        }
+        else if (value)
         {
             Fill(min, min + size, TrackOn);
             Frame(min, min + size, Tip.Mist);
@@ -980,9 +991,21 @@ internal abstract class SettingsPanel : Window, IDisposable
         }
         if (ImGui.IsItemDeactivated()) released?.Invoke();
         if (hovered || ImGui.IsItemActive()) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
-        Frame(at, at + size, hovered || ImGui.IsItemActive() ? Tip.Mist : FieldBorder);
-        var fill = MathF.Round((size.X - 2f) * Math.Clamp((value - min) / (max - min), 0f, 1f));
-        Fill(at + Vector2.One, at + new Vector2(1f + MathF.Max(fill, P(2f)), size.Y - 1f), Tip.Mist);
+        var share = Math.Clamp((value - min) / (max - min), 0f, 1f);
+        if (Tip.Soft)
+        {
+            // Un trait fin, plein jusqu'à une pastille ronde.
+            var line = MathF.Round(at.Y + size.Y / 2f);
+            var knob = at.X + 1f + (size.X - 2f) * share;
+            Fill(new Vector2(at.X, line), new Vector2(at.X + size.X, line + 1f), Tip.Rule);
+            Fill(new Vector2(at.X, line - P(1f)), new Vector2(knob, line + 1f + P(1f)), Tip.Gauge, Tip.PillRadius);
+            ImGui.GetWindowDrawList().AddCircleFilled(new Vector2(knob, line + 0.5f), hovered || ImGui.IsItemActive() ? P(7f) : P(5.5f), Col(Tip.Mist), 24);
+        }
+        else
+        {
+            Frame(at, at + size, hovered || ImGui.IsItemActive() ? Tip.Mist : FieldBorder);
+            Fill(at + Vector2.One, at + new Vector2(1f + MathF.Max(MathF.Round((size.X - 2f) * share), P(2f)), size.Y - 1f), Tip.Gauge);
+        }
         End();
     }
 
@@ -1032,15 +1055,42 @@ internal abstract class SettingsPanel : Window, IDisposable
             ImGui.SetCursorScreenPos(a);
             if (ImGui.InvisibleButton($"##choix{i}", b - a)) picked = i;
             var active = on(i);
-            if (active) Fill(a, b, Tip.Mist);
-            else if (ImGui.IsItemHovered()) Fill(a, b, Tip.RowHover);
+            if (active) SegmentFill(a, b, Tip.Mist);
+            else if (ImGui.IsItemHovered()) SegmentFill(a, b, Tip.RowHover);
             TextIn(a, b, items[i], active ? Tip.Carbon : Tip.Mist);
             x = b.X + 1f;
-            if (i < items.Count - 1) Fill(new Vector2(b.X, a.Y), new Vector2(b.X + 1f, b.Y), Tip.Rule);
+            if (i < items.Count - 1) Fill(new Vector2(b.X, a.Y), new Vector2(b.X + 1f, b.Y), Tip.CellRule);
         }
         Frame(min, min + size, Tip.Rule);
         return picked;
     }
+
+    // Avec des formes douces, le choix actif laisse un vide régulier dans son cadre.
+    private static void SegmentFill(Vector2 min, Vector2 max, Vector4 color)
+    {
+        var inset = Tip.Soft ? new Vector2(P(2f)) : Vector2.Zero;
+        Fill(min + inset, max - inset, color, MathF.Max(0f, Tip.ControlRadius - P(2f)));
+    }
+
+    /// <summary>Le thème et à qui il s'applique : les premières lignes de l'onglet Apparence, les mêmes partout.</summary>
+    protected void ThemeRows()
+    {
+        if (Themes.Link is not { } link) return;
+        Group("Thème");
+        Choice("Thème", "Les couleurs et les formes de l'interface. Les tailles restent les mêmes.", Themes.Names, Themes.Index, 0, link.Choose);
+        if (!Begin("Appliquer à", "Tous les plugins : le thème change partout. Ce plugin : il ne change qu'ici, et ce plugin ne suit plus les autres.",
+                   true, link.Alone, link.Rejoin)) return;
+        var alone = link.Alone ? 1 : 0;
+        var picked = Segments(ThemeScopes, i => i == alone);
+        if (picked >= 0 && picked != alone)
+        {
+            link.SetAlone(picked == 1);
+            Touch();
+        }
+        End();
+    }
+
+    private static readonly string[] ThemeScopes = { "Tous les plugins", "Ce plugin" };
 
     /// <summary>Un choix dans une liste déroulante, quand il y en a trop pour les montrer tous.</summary>
     protected void Pick(string label, string help, IReadOnlyList<string> items, int value, int initial, Action<int> set, bool on = true)
@@ -1054,7 +1104,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         var menu = "##liste" + label;
         if (ImGui.InvisibleButton("##ouvrir", size)) ImGui.OpenPopup(menu);
         var hovered = ImGui.IsItemHovered();
-        if (hovered) Fill(min, min + size, Tip.RowHover);
+        if (hovered) Fill(min, min + size, Tip.RowHover, Tip.ControlRadius);
         Frame(min, min + size, hovered ? Tip.Mist : FieldBorder);
         TextAt(min.X + P(12f), min.Y + size.Y / 2f, Fit(text, size.X - P(42f)), Tip.Mist);
         IconAt(FontAwesomeIcon.ChevronDown, new Vector2(min.X + size.X - P(15f), min.Y + size.Y / 2f), Tip.Graphite, 10f);
@@ -1091,7 +1141,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         var min = Place(size.X, size.Y, P(8f));
         ImGui.SetCursorScreenPos(min);
         if (ImGui.InvisibleButton(id, size)) ImGui.OpenPopup(id + "palette");
-        Fill(min, min + size, alpha ? value : value with { W = 1f });
+        Fill(min, min + size, alpha ? value : value with { W = 1f }, Tip.ControlRadius);
         Frame(min, min + size, ImGui.IsItemHovered() ? Tip.Mist : FieldBorder);
         using var style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(P(10f))).Push(ImGuiStyleVar.ItemSpacing, new Vector2(P(6f)))
                                 .Push(ImGuiStyleVar.PopupBorderSize, 1f);
@@ -1133,7 +1183,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         using var off = ImRaii.Disabled(!on);
         var clicked = ImGui.InvisibleButton(id, new Vector2(H, H));
         var hovered = ImGui.IsItemHovered();
-        if (hovered) Fill(min, min + new Vector2(H, H), Tip.RowHover);
+        if (hovered) CellFill(min, min + new Vector2(H, H), Tip.RowHover);
         IconAt(icon, min + new Vector2(H, H) / 2f, hovered ? Tip.Mist : Tip.Graphite, 9f);
         return clicked;
     }
@@ -1152,7 +1202,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         var clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
         var tone = danger ? Tip.Amber : Tip.Mist;
-        if (hovered) Fill(min, min + size, tone with { W = 0.13f });
+        if (hovered) Fill(min, min + size, tone with { W = 0.13f }, Tip.ControlRadius);
         Frame(min, min + size, hovered ? tone : FieldBorder);
         using var font = Tip.Fonts.Push(true, P(16f));
         TextIn(min, min + size, text, tone);

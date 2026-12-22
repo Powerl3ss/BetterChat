@@ -178,7 +178,7 @@ public sealed class ChatInputBar
         ImGui.SetCursorPos(new Vector2(translateX, rowTop));
         if (chat.IconButton("##autoTranslateButton", FontAwesomeIcon.Language, cell, autoTranslateOpen))
             OpenAutoTranslate(toggle: true);
-        drawList.AddRectFilled(origin + new Vector2(translateX - 1f, rowTop), origin + new Vector2(translateX, rowTop + cell), Col(Tip.Rule));
+        drawList.AddRectFilled(origin + new Vector2(translateX - 1f, rowTop), origin + new Vector2(translateX, rowTop + cell), Col(Tip.CellRule));
     }
 
     // ------------------------------------------------------------ Autotraduction
@@ -261,7 +261,7 @@ public sealed class ChatInputBar
         var closeX = size.X - Frame - close;
         Rule(size.X, top);
         var origin = ImGui.GetWindowPos();
-        ImGui.GetWindowDrawList().AddRectFilled(origin + new Vector2(closeX - 1f, top + 1f), origin + new Vector2(closeX, top + 1f + close), Col(Tip.Rule));
+        ImGui.GetWindowDrawList().AddRectFilled(origin + new Vector2(closeX - 1f, top + 1f), origin + new Vector2(closeX, top + 1f + close), Col(Tip.CellRule));
 
         ImGui.SetCursorPos(new Vector2(margin, MathF.Round(top + 1f + (close - ImGui.GetFrameHeight()) / 2f)));
         ImGui.SetNextItemWidth(closeX - 1f - margin * 2f);
@@ -462,13 +462,13 @@ public sealed class ChatInputBar
         var drawList = ImGui.GetWindowDrawList();
         // Un fond très léger de la couleur du canal, un peu plus soutenu au survol ou menu ouvert : on voit où part le message.
         var tint = hovered || ImGui.IsPopupOpen("##channelMenu") ? 0.22f : 0.12f;
-        drawList.AddRectFilled(min, min + size, Col(color with { W = tint }));
+        Tip.Fill(drawList, min, min + size, color with { W = tint });
 
         // Le carré et le nom forment un tout, au centre exact de la case en largeur comme en hauteur.
         var left = Tip.Snap(min.X + (size.X - sq * 2f - gap - labelW) / 2f);
         var textY = Tip.Snap(min.Y + height / 2f - Tip.CapMiddle());
         var sc = new Vector2(left + sq, Tip.Snap(textY + Tip.CapMiddle()));
-        drawList.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(color with { W = 1f }));
+        drawList.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(color with { W = 1f }), Tip.PillRadius);
 
         var textPos = new Vector2(Tip.Snap(left + sq * 2f + gap - inkLeft), textY);
         drawList.PushClipRect(min, min + new Vector2(size.X - pad / 2f, height), true);
@@ -593,7 +593,7 @@ public sealed class ChatInputBar
         var clicked = ImGui.InvisibleButton(id, new Vector2(width, rowH));
         var hovered = ImGui.IsItemHovered();
         if (hovered)
-            dl.AddRectFilled(min, max, Col(Tip.RowHover));
+            Tip.Fill(dl, min, max, Tip.RowHover);
 
         var lineH = ImGui.GetTextLineHeight();
         var textY = MathF.Floor(min.Y + (rowH - lineH) / 2f);
@@ -617,7 +617,7 @@ public sealed class ChatInputBar
         {
             var sq = MathF.Max(2f, MathF.Round(Tip.U(3.5f)));
             var sc = new Vector2(MathF.Round(min.X + ChannelMarkX), middle);
-            dl.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(ink));
+            dl.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(ink), Tip.PillRadius);
         }
 
         // Trait « | », puis le nom dans la couleur du canal.
@@ -800,8 +800,8 @@ public sealed class ChatInputBar
         var size = ImGui.CalcTextSize(text);
         var pos = new Vector2(max.X - size.X - Tip.R(4f), min.Y - size.Y - Tip.R(6f)); // le fond s'aligne sur le bord de la saisie
         var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(pos - new Vector2(Tip.R(4f), Tip.R(2f)), pos + size + new Vector2(Tip.R(4f), Tip.R(2f)), Col(PopupBg));
-        drawList.AddRect(pos - new Vector2(Tip.R(4f), Tip.R(2f)), pos + size + new Vector2(Tip.R(4f), Tip.R(2f)), Col(Tip.Rule), 0f, ImDrawFlags.None, 1f);
+        drawList.AddRectFilled(pos - new Vector2(Tip.R(4f), Tip.R(2f)), pos + size + new Vector2(Tip.R(4f), Tip.R(2f)), Col(PopupBg), Tip.ControlRadius);
+        drawList.AddRect(pos - new Vector2(Tip.R(4f), Tip.R(2f)), pos + size + new Vector2(Tip.R(4f), Tip.R(2f)), Col(Tip.Rule), Tip.ControlRadius, ImDrawFlags.None, 1f);
         drawList.AddText(pos, Col(color), text);
     }
 

@@ -17,8 +17,13 @@ public enum ChatStyle
 }
 
 [Serializable]
-public class Configuration : IPluginConfiguration
+public class Configuration : IPluginConfiguration, Windows.IThemeConfig
 {
+    // --- Thème (voir ThemeLink) ---
+    public string ThemeName { get; set; } = "Carbone";
+    public bool ThemeAlone { get; set; }
+    public long ThemeStamp { get; set; }
+
     public int Version { get; set; } = 2;
 
     // --- Fenêtre ---

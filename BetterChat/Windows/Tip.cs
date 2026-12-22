@@ -23,37 +23,65 @@ public static class Tip
 {
     // ------------------------------------------------------------------ Palette
 
-    /// <summary>Fond des infobulles, des menus et du HUD : un presque-noir à peine violacé.</summary>
-    public static readonly Vector4 Carbon = new(0.059f, 0.055f, 0.071f, 1f);
+    // Tout vient du thème choisi (voir Theme). Aucune de ces valeurs ne doit être recopiée dans un champ : elle
+    // garderait l'ancien thème.
+
+    /// <summary>Fond des infobulles, des menus et du HUD ; texte posé sur du clair ou sur une couleur.</summary>
+    public static Vector4 Carbon => Themes.Current.Carbon;
 
     /// <summary>Texte principal, et fond des éléments actifs (inversés).</summary>
-    public static readonly Vector4 Mist = new(0.965f, 0.973f, 0.969f, 1f);
+    public static Vector4 Mist => Themes.Current.Mist;
 
     /// <summary>Texte secondaire, icônes au repos.</summary>
-    public static readonly Vector4 Graphite = new(0.698f, 0.698f, 0.698f, 1f);
+    public static Vector4 Graphite => Themes.Current.Graphite;
 
-    /// <summary>La seule couleur : ce qui attend une action, ou ce qui est risqué.</summary>
-    public static readonly Vector4 Amber = new(0.941f, 0.659f, 0f, 1f);
+    /// <summary>Ce qui attend une action, ou ce qui est risqué.</summary>
+    public static Vector4 Amber => Themes.Current.Amber;
+
+    /// <summary>Notifications, mentions et valeurs mises en avant.</summary>
+    public static Vector4 Notice => Themes.Current.Notice;
+
+    /// <summary>Réglages modifiés, carré des logos, contour du HUD réglé.</summary>
+    public static Vector4 Mark => Themes.Current.Mark;
+
+    /// <summary>Ce qui est coché ou allumé.</summary>
+    public static Vector4 Done => Themes.Current.Done;
+
+    /// <summary>Remplissage des curseurs et des barres de progression.</summary>
+    public static Vector4 Gauge => Themes.Current.Gauge;
+
+    /// <summary>Bouton des nouveaux messages.</summary>
+    public static Vector4 News => Themes.Current.News;
 
     /// <summary>Filet du cadre et sous les titres.</summary>
-    public static readonly Vector4 Rule = Mist with { W = 0.18f };
+    public static Vector4 Rule => Mist with { W = 0.18f };
 
     /// <summary>Filet entre deux lignes.</summary>
-    public static readonly Vector4 RuleSoft = Mist with { W = 0.08f };
+    public static Vector4 RuleSoft => Mist with { W = 0.08f };
+
+    /// <summary>Filet entre deux cases d'un en-tête : invisible quand les cases sont des boutons arrondis.</summary>
+    public static Vector4 CellRule => Soft ? Vector4.Zero : Rule;
 
     /// <summary>Voile de la ligne survolée, dans les listes et les menus.</summary>
-    public static readonly Vector4 RowHover = Mist with { W = 0.13f };
+    public static Vector4 RowHover => Mist with { W = Themes.Current.HoverAlpha };
+
+    /// <summary>Fond d'une bande de titre.</summary>
+    public static Vector4 Band => Mist with { W = Themes.Current.BandAlpha };
+
+    /// <summary>Fond d'une ligne ou d'une grande case active, et ce qui est écrit dessus.</summary>
+    public static Vector4 RowActive => Soft ? RowHover : Mist;
+    public static Vector4 RowInk => Soft ? Mist : Carbon;
 
     /// <summary>Barres de défilement et poignées, comme dans le thème : au repos, survolées, tenues.</summary>
-    public static readonly Vector4 Thumb = Rule;
-    public static readonly Vector4 ThumbHover = new(0.467f, 0.463f, 0.482f, 1f);
-    public static readonly Vector4 ThumbActive = Graphite;
+    public static Vector4 Thumb => Rule;
+    public static Vector4 ThumbHover => Themes.Current.ThumbHover;
+    public static Vector4 ThumbActive => Graphite;
 
     /// <summary>Bordure d'un champ ou d'un contrôle.</summary>
-    public static readonly Vector4 Field = new(0.42f, 0.416f, 0.435f, 1f);
+    public static Vector4 Field => Themes.Current.Field;
 
     /// <summary>Piste d'un interrupteur allumé.</summary>
-    public static readonly Vector4 Track = ThumbHover;
+    public static Vector4 Track => ThumbHover;
 
     /// <summary>Contour du texte et voiles posés sur le décor.</summary>
     public static readonly Vector4 Shadow = new(0f, 0f, 0f, 1f);
@@ -61,16 +89,83 @@ public static class Tip
     /// <summary>Le décor du jeu, dans les aperçus des réglages.</summary>
     public static readonly Vector4 Scene = new(0.24f, 0.24f, 0.26f, 1f);
 
-    // Noms gardés pour le code des plugins : l'accent est désormais l'inversion claire.
-    public static Vector4 Accent => Mist;
-    public static readonly Vector4 Text = Mist;
-    public static readonly Vector4 Dim = Graphite;
-    public static readonly Vector4 Good = Graphite;
-    public static readonly Vector4 Warn = Amber;
-    public static readonly Vector4 Bad = Amber;
-    public static readonly Vector4 Background = Carbon with { W = 0.97f };
+    // Noms gardés pour le code des plugins.
+    public static Vector4 Dim => Graphite;
+    public static Vector4 Good => Graphite;
+    public static Vector4 Background => Carbon with { W = 0.97f };
     public static Vector4 Border => Rule;
-    public static float Rounding => 0f;
+
+    // ------------------------------------------------------------------ Formes
+
+    /// <summary>Le thème a des formes douces : voir Theme.Soft.</summary>
+    internal static bool Soft => Themes.Current.Soft;
+
+    /// <summary>Arrondi des fenêtres, des infobulles et des menus.</summary>
+    internal static float WindowRadius => Soft ? 16f * S : 0f;
+
+    /// <summary>Arrondi des boutons, des champs et des cases actives.</summary>
+    internal static float ControlRadius => Soft ? 6f * S : 0f;
+
+    /// <summary>Arrondi des petites cases à cocher.</summary>
+    internal static float CheckRadius => Soft ? 3f * S : 0f;
+
+    /// <summary>Étiquettes, notifications et interrupteurs : ImGui limite l'arrondi à la moitié de la hauteur.</summary>
+    internal static float PillRadius => Soft ? 999f : 0f;
+
+    /// <summary>
+    /// Les coins d'un rectangle qui touchent ceux de la fenêtre en cours. ImGui n'arrondit que le fond de la fenêtre : ce
+    /// qui est dessiné dans un coin doit s'arrondir lui-même pour ne pas en sortir.
+    /// </summary>
+    internal static ImDrawFlags Corners(Vector2 min, Vector2 max)
+    {
+        var low = ImGui.GetWindowPos();
+        var high = low + ImGui.GetWindowSize();
+        const float near = 2.5f;
+        var left = min.X - low.X < near;
+        var right = high.X - max.X < near;
+        var top = min.Y - low.Y < near;
+        var bottom = high.Y - max.Y < near;
+        var flags = ImDrawFlags.None;
+        if (left && top) flags |= ImDrawFlags.RoundCornersTopLeft;
+        if (right && top) flags |= ImDrawFlags.RoundCornersTopRight;
+        if (left && bottom) flags |= ImDrawFlags.RoundCornersBottomLeft;
+        if (right && bottom) flags |= ImDrawFlags.RoundCornersBottomRight;
+        return flags == ImDrawFlags.None ? ImDrawFlags.RoundCornersNone : flags;
+    }
+
+    /// <summary>Remplit une ligne ou une case qui va jusqu'au bord de la fenêtre, sans sortir de ses coins arrondis.</summary>
+    internal static void Fill(ImDrawListPtr drawList, Vector2 min, Vector2 max, Vector4 color)
+    {
+        if (Soft) drawList.AddRectFilled(min, max, ImGui.GetColorU32(color), WindowRadius - 1f, Corners(min, max));
+        else drawList.AddRectFilled(min, max, ImGui.GetColorU32(color));
+    }
+
+    /// <summary>
+    /// Fond d'une case active ou survolée. À angles droits, il remplit la case ; avec des formes douces, c'est un bouton
+    /// arrondi posé au milieu, avec la même marge de chaque côté. La case, elle, garde sa taille.
+    /// </summary>
+    internal static void Cell(ImDrawListPtr drawList, Vector2 min, Vector2 max, Vector4 color)
+    {
+        if (!Soft)
+        {
+            drawList.AddRectFilled(min, max, ImGui.GetColorU32(color));
+            return;
+        }
+        var inset = new Vector2(MathF.Max(1f, MathF.Round((max.Y - min.Y) * 0.12f)));
+        drawList.AddRectFilled(min + inset, max - inset, ImGui.GetColorU32(color), ControlRadius);
+    }
+
+    /// <summary>Interrupteur en pilule, pour les formes douces. <paramref name="on"/> va de 0 (éteint) à 1 (allumé).</summary>
+    internal static void SoftSwitch(ImDrawListPtr drawList, Vector2 min, Vector2 max, float on, bool hovered)
+    {
+        var height = max.Y - min.Y;
+        var idle = hovered ? Mist : Graphite;
+        if (on > 0.001f) drawList.AddRectFilled(min, max, ImGui.GetColorU32(Done with { W = on }), height / 2f);
+        if (on < 0.999f) drawList.AddRect(min, max, ImGui.GetColorU32(idle with { W = 1f - on }), height / 2f, ImDrawFlags.None, 1f);
+        var radius = height / 2f - MathF.Max(2f, MathF.Round(height * 0.2f));
+        var x = min.X + height / 2f + (max.X - min.X - height) * on;
+        drawList.AddCircleFilled(new Vector2(x, (min.Y + max.Y) / 2f), radius, ImGui.GetColorU32(Vector4.Lerp(idle, Carbon, on)), 24);
+    }
 
     // ------------------------------------------------------------------ Mesures
 
@@ -114,9 +209,12 @@ public static class Tip
     public static class Fonts
     {
         private static IFontAtlas? atlas;
-        private static readonly Dictionary<(bool Regular, int Px), IFontHandle> Handles = new();
+        private enum Face { Light, Regular, Serif }
+
+        private static readonly Dictionary<(Face Face, int Px), IFontHandle> Handles = new();
         private static byte[]? light;
         private static byte[]? regular;
+        private static byte[]? serif;
 
         private static readonly ushort[] Ranges =
         {
@@ -134,6 +232,7 @@ public static class Tip
             atlas = fontAtlas;
             light = Load("Inter-Light.ttf");
             regular = Load("Inter-Regular.ttf");
+            serif = Load("PTSerif-Regular.ttf");
         }
 
         private static byte[]? Load(string name)
@@ -146,13 +245,15 @@ public static class Tip
         }
 
         /// <summary>La police à cette taille, ou null le temps que Dalamud la prépare.</summary>
-        public static IFontHandle? Get(bool isRegular, float px)
+        public static IFontHandle? Get(bool isRegular, float px) => Get(isRegular ? Face.Regular : Face.Light, px);
+
+        private static IFontHandle? Get(Face face, float px)
         {
             if (atlas == null) return null;
             var size = (int)MathF.Round(Math.Clamp(px, 8f, 64f));
-            if (!Handles.TryGetValue((isRegular, size), out var handle))
+            if (!Handles.TryGetValue((face, size), out var handle))
             {
-                var data = isRegular ? regular : light;
+                var data = face switch { Face.Serif => serif, Face.Regular => regular, _ => light };
                 handle = atlas.NewDelegateFontHandle(e => e.OnPreBuild(tk =>
                 {
                     if (data == null)
@@ -167,15 +268,22 @@ public static class Tip
                         PixelSnapH = true,
                         OversampleH = 2,
                         OversampleV = 1,
-                    }, isRegular ? "Inter Regular" : "Inter Light");
+                    }, face switch { Face.Serif => "PT Serif", Face.Regular => "Inter Regular", _ => "Inter Light" });
                     // Seulement ce qu'Inter n'a pas : japonais, pleine chasse et symboles du jeu.
                     tk.AddGameGlyphs(new GameFontStyle(GameFontFamily.Axis, size), GameRanges, font);
                     tk.Font = font;
                 }));
-                Handles[(isRegular, size)] = handle;
+                Handles[(face, size)] = handle;
             }
             return handle.Available ? handle : null;
         }
+
+        /// <summary>La police des titres du thème : Inter normale, ou PT Serif.</summary>
+        internal static IDisposable? PushTitle(float px) =>
+            Themes.Current.SerifTitles ? Get(Face.Serif, px * SerifScale)?.Push() : Get(Face.Regular, px)?.Push();
+
+        // À la même taille, PT Serif paraît plus petite qu'Inter : ses majuscules reprennent la même hauteur.
+        private const float SerifScale = 1.14f;
 
         /// <summary>Pousse la police, ou ne fait rien si elle n'est pas encore prête.</summary>
         public static IDisposable? Push(bool isRegular, float px) => Get(isRegular, px)?.Push();
@@ -199,7 +307,7 @@ public static class Tip
     private static IDisposable Begin(float alpha)
     {
         var style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Padding)
-                          .Push(ImGuiStyleVar.WindowRounding, 0f)
+                          .Push(ImGuiStyleVar.WindowRounding, WindowRadius)
                           .Push(ImGuiStyleVar.WindowBorderSize, 1f)
                           .Push(ImGuiStyleVar.ItemSpacing, Spacing)
                           .Push(ImGuiStyleVar.Alpha, alpha);
@@ -273,7 +381,7 @@ public static class Tip
     public static IDisposable PushPopupStyle()
     {
         var style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
-                          .Push(ImGuiStyleVar.PopupRounding, 0f)
+                          .Push(ImGuiStyleVar.PopupRounding, WindowRadius)
                           .Push(ImGuiStyleVar.PopupBorderSize, 1f)
                           .Push(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         var colors = ImRaii.PushColor(ImGuiCol.PopupBg, Background)
@@ -359,8 +467,7 @@ public static class Tip
     /// <summary>Titre : Inter normale, puis un filet sur toute la largeur.</summary>
     public static void Title(string text)
     {
-        using (Fonts.Push(true, ImGui.GetFontSize()))
-            ImGui.TextUnformatted(text);
+        TitleText(text);
         RuleLine(Rule);
         rows = 0;
     }
@@ -368,12 +475,32 @@ public static class Tip
     /// <summary>Titre suivi d'une étiquette d'état sur la même ligne.</summary>
     public static void Title(string text, string pill, Vector4 pillColor)
     {
-        using (Fonts.Push(true, ImGui.GetFontSize()))
-            ImGui.TextUnformatted(text);
+        TitleText(text);
         ImGui.SameLine(0, U(10f));
         Pill(pill, pillColor);
         RuleLine(Rule);
         rows = 0;
+    }
+
+    // Le titre occupe une ligne de la taille du texte, quelle que soit sa police : l'infobulle ne grandit pas.
+    private static void TitleText(string text)
+    {
+        if (!Themes.Current.SerifTitles)
+        {
+            using (Fonts.Push(true, ImGui.GetFontSize()))
+                ImGui.TextUnformatted(text);
+            return;
+        }
+        var pos = ImGui.GetCursorScreenPos();
+        var lineH = ImGui.GetTextLineHeight();
+        var middle = CapMiddle();
+        float width;
+        using (Fonts.PushTitle(ImGui.GetFontSize()))
+        {
+            width = ImGui.CalcTextSize(text).X;
+            ImGui.GetWindowDrawList().AddText(new Vector2(pos.X, MathF.Round(pos.Y + middle - CapMiddle())), ImGui.GetColorU32(Mist), text);
+        }
+        ImGui.Dummy(new Vector2(width, lineH));
     }
 
     /// <summary>Texte secondaire, en gris, sur sa propre ligne.</summary>
@@ -426,7 +553,7 @@ public static class Tip
 
         ImGui.Dummy(new Vector2(MarkColumn, lineH));
         var c = new Vector2(MathF.Round(start.X + MarkAxis), MathF.Round(middle));
-        ImGui.GetWindowDrawList().AddRectFilled(c - new Vector2(half), c + new Vector2(half), ImGui.GetColorU32(color));
+        ImGui.GetWindowDrawList().AddRectFilled(c - new Vector2(half), c + new Vector2(half), ImGui.GetColorU32(color), PillRadius);
 
         Bar(middle);
         ImGui.TextColored(color, text);
@@ -572,9 +699,9 @@ public static class Tip
         var tint = Calm(color, text: true);
         var alert = tint.X == Amber.X && tint.Z == Amber.Z;
         if (alert)
-            dl.AddRectFilled(min, min + size, ImGui.GetColorU32(tint));
+            dl.AddRectFilled(min, min + size, ImGui.GetColorU32(tint), PillRadius);
         else
-            dl.AddRect(min, min + size, ImGui.GetColorU32(tint with { W = 0.6f }), 0f, ImDrawFlags.None, 1f);
+            dl.AddRect(min, min + size, ImGui.GetColorU32(tint with { W = 0.6f }), PillRadius, ImDrawFlags.None, 1f);
         dl.AddText(CenterText(min, min + size, text), ImGui.GetColorU32(alert ? Carbon : tint), text);
     }
 
@@ -593,9 +720,9 @@ public static class Tip
             {
                 var min = pos + new Vector2(i * (w + gap), 0);
                 if (i < count)
-                    dl.AddRectFilled(min, min + new Vector2(w, h), ImGui.GetColorU32(Mist));
+                    dl.AddRectFilled(min, min + new Vector2(w, h), ImGui.GetColorU32(Done), PillRadius);
                 else
-                    dl.AddRect(min, min + new Vector2(w, h), ImGui.GetColorU32(Rule), 0f, ImDrawFlags.None, 1f);
+                    dl.AddRect(min, min + new Vector2(w, h), ImGui.GetColorU32(Rule), PillRadius, ImDrawFlags.None, 1f);
             }
             ImGui.Dummy(new Vector2(target * (w + gap) - gap, h));
         }
@@ -611,10 +738,10 @@ public static class Tip
         var dl = ImGui.GetWindowDrawList();
         var pos = ImGui.GetCursorScreenPos();
         var h = U(6f);
-        dl.AddRect(pos, pos + new Vector2(width, h), ImGui.GetColorU32(Rule), 0f, ImDrawFlags.None, 1f);
+        dl.AddRect(pos, pos + new Vector2(width, h), ImGui.GetColorU32(Rule), PillRadius, ImDrawFlags.None, 1f);
         var fill = width * Math.Clamp(fraction, 0f, 1f);
         if (fill > 0)
-            dl.AddRectFilled(pos, pos + new Vector2(MathF.Max(fill, 1f), h), ImGui.GetColorU32(color is { } c ? Calm(c, text: true) : Mist));
+            dl.AddRectFilled(pos, pos + new Vector2(MathF.Max(fill, 1f), h), ImGui.GetColorU32(color is { } c ? Calm(c, text: true) : Gauge), PillRadius);
         ImGui.Dummy(new Vector2(width, h));
     }
 
@@ -667,10 +794,14 @@ public static class Tip
         var min = ImGui.GetCursorScreenPos();
         ImGui.Dummy(new Vector2(MenuWidth, rowH));
         var lineH = ImGui.GetTextLineHeight();
-        using (Fonts.Push(true, ImGui.GetFontSize()))
-            ImGui.GetWindowDrawList().AddText(new Vector2(MathF.Round(min.X + MenuEdge), MathF.Round(min.Y + (rowH - lineH) / 2f)),
+        // Les majuscules du titre restent à la hauteur de celles du texte, quelle que soit sa police.
+        var capMiddle = CapMiddle();
+        using (Fonts.PushTitle(ImGui.GetFontSize()))
+        {
+            ImGui.GetWindowDrawList().AddText(new Vector2(MathF.Round(min.X + MenuEdge), MathF.Round(min.Y + (rowH - lineH) / 2f + capMiddle - CapMiddle())),
                                               ImGui.GetColorU32(Mist), text);
-        menuNeeded = MathF.Max(menuNeeded, ImGui.CalcTextSize(text).X + MenuEdge * 2f + U(4f));
+            menuNeeded = MathF.Max(menuNeeded, ImGui.CalcTextSize(text).X + MenuEdge * 2f + U(4f));
+        }
         menuRowAbove = false;
     }
 
@@ -755,7 +886,7 @@ public static class Tip
         var barColor = Mist with { W = 0.22f };
         if (hovered)
         {
-            dl.AddRectFilled(min, max, ImGui.GetColorU32(danger ? Amber with { W = 0.18f } : RowHover));
+            Fill(dl, min, max, danger ? Amber with { W = 0.18f } : RowHover);
             if (!danger) iconColor = Mist;
         }
 
@@ -790,7 +921,11 @@ public static class Tip
             var ink = Mist;
             var inset = MathF.Max(2f, U(2f));
             var knob = trackH - inset * 2f;
-            if (on)
+            if (Soft)
+            {
+                SoftSwitch(dl, tMin, tMax, on ? 1f : 0f, false);
+            }
+            else if (on)
             {
                 dl.AddRectFilled(tMin, tMax, ImGui.GetColorU32(ink));
                 var kMin = new Vector2(tMax.X - inset - knob, tMin.Y + inset);

@@ -106,7 +106,7 @@ public sealed class SearchBar
         if (chat.IconButton("##closeSearch", FontAwesomeIcon.Times, cell) || escape)
             Toggle();
         var origin = ImGui.GetWindowPos();
-        ImGui.GetWindowDrawList().AddRectFilled(origin + new Vector2(closeX - 1f, top), origin + new Vector2(closeX, top + cell), Col(Tip.Rule));
+        ImGui.GetWindowDrawList().AddRectFilled(origin + new Vector2(closeX - 1f, top), origin + new Vector2(closeX, top + cell), Col(Tip.CellRule));
         Rule(size.X, top + cell);
     }
 }

@@ -14,14 +14,14 @@ namespace BetterChat.Windows;
 /// </summary>
 internal static class Ui
 {
-    internal static readonly Vector4 WindowBg = Tip.Carbon;
-    internal static readonly Vector4 InputBg = Tip.Mist with { W = 0.06f };
-    internal static readonly Vector4 PopupBg = Tip.Background;
-    internal static readonly Vector4 Line = Tip.Rule;
-    internal static readonly Vector4 Hover = Tip.RowHover;
-    internal static readonly Vector4 TextMain = Tip.Mist;
-    internal static readonly Vector4 TextDim = Tip.Graphite;
-    internal static readonly Vector4 Danger = Tip.Amber;
+    internal static Vector4 WindowBg => Tip.Carbon;
+    internal static Vector4 InputBg => Tip.Mist with { W = 0.06f };
+    internal static Vector4 PopupBg => Tip.Background;
+    internal static Vector4 Line => Tip.Rule;
+    internal static Vector4 Hover => Tip.RowHover;
+    internal static Vector4 TextMain => Tip.Mist;
+    internal static Vector4 TextDim => Tip.Graphite;
+    internal static Vector4 Danger => Tip.Amber;
 
     internal static float S => ImGuiHelpers.GlobalScale;
     internal static uint Col(Vector4 color) => ImGui.GetColorU32(color);
@@ -147,11 +147,11 @@ internal static class Ui
         var hovered = ImGui.IsItemHovered();
         var drawList = ImGui.GetWindowDrawList();
         if (backdrop > 0.001f)
-            drawList.AddRectFilled(min, max, Col(Tip.Shadow with { W = backdrop }));
+            drawList.AddRectFilled(min, max, Col(Tip.Shadow with { W = backdrop }), Tip.ControlRadius);
         if (active)
-            drawList.AddRectFilled(min, max, Col(Tip.Mist));
+            drawList.AddRectFilled(min, max, Col(Tip.Mist), Tip.ControlRadius);
         else if (hovered)
-            drawList.AddRectFilled(min, max, Col(Hover));
+            drawList.AddRectFilled(min, max, Col(Hover), Tip.ControlRadius);
         var idle = brightIdle ? Vector4.Lerp(TextDim, TextMain, 0.6f) : TextDim;
         DrawIcon(drawList, icon, (min + max) / 2f, active ? Tip.Carbon : hovered ? TextMain : idle, px);
         if (hovered && tip != null)
@@ -218,6 +218,11 @@ internal static class Ui
         var trackMin = new Vector2(min.X, MathF.Round(min.Y + (h - trackH) / 2f + Bias));
         var trackMax = trackMin + new Vector2(size.X, trackH);
         var drawList = ImGui.GetWindowDrawList();
+        if (Tip.Soft)
+        {
+            Tip.SoftSwitch(drawList, trackMin, trackMax, t, hovered);
+            return clicked;
+        }
         var inset = MathF.Max(2f, MathF.Round(2f * S));
         var knob = trackH - inset * 2f;
         if (t > 0.001f)
@@ -248,13 +253,13 @@ internal static class Ui
         Vector4 fg;
         if (primary || held)
         {
-            drawList.AddRectFilled(min, max, Col(tone with { W = held ? 0.80f : hovered ? 0.90f : 1f }));
+            drawList.AddRectFilled(min, max, Col(tone with { W = held ? 0.80f : hovered ? 0.90f : 1f }), Tip.ControlRadius);
             fg = Tip.Carbon;
         }
         else
         {
-            if (hovered) drawList.AddRectFilled(min, max, Col(tone with { W = 0.08f }));
-            drawList.AddRect(min, max, Col(hovered ? tone with { W = 0.7f } : Line), 0f, ImDrawFlags.None, 1f);
+            if (hovered) drawList.AddRectFilled(min, max, Col(tone with { W = 0.08f }), Tip.ControlRadius);
+            drawList.AddRect(min, max, Col(hovered ? tone with { W = 0.7f } : Line), Tip.ControlRadius, ImDrawFlags.None, 1f);
             fg = danger ? Tip.Amber : TextMain;
         }
         drawList.AddText(Tip.CenterText(min, max, label), Col(fg), label);
@@ -272,7 +277,7 @@ internal static class Ui
         var width = MathF.Round(ImGui.CalcTextSize(text).X + padX * 2f);
         var min = new Vector2(MathF.Round(right - width), MathF.Round(axis) - half);
         var max = new Vector2(min.X + width, MathF.Round(axis) + half);
-        drawList.AddRectFilled(min, max, Col(Tip.Amber));
+        drawList.AddRectFilled(min, max, Col(Tip.Amber), Tip.PillRadius);
         drawList.AddText(Tip.CenterText(min, max, text), Col(Tip.Carbon), text);
         return width;
     }
@@ -296,20 +301,20 @@ internal static class Ui
         var max = min + new Vector2(MathF.Round(size));
         if (done)
         {
-            drawList.AddRectFilled(min, max, Col(Tip.Mist));
+            drawList.AddRectFilled(min, max, Col(Tip.Done), Tip.CheckRadius);
             return;
         }
         if (alert)
         {
-            drawList.AddRectFilled(min, max, Col(Tip.Amber));
+            drawList.AddRectFilled(min, max, Col(Tip.Amber), Tip.CheckRadius);
             return;
         }
         var fill = Math.Clamp(progress, 0f, 1f);
         if (fill > 0f)
         {
             var top = MathF.Round(max.Y - (max.Y - min.Y) * fill);
-            drawList.AddRectFilled(new Vector2(min.X, top), max, Col(Tip.Mist with { W = 0.55f }));
+            drawList.AddRectFilled(new Vector2(min.X, top), max, Col(Tip.Done with { W = 0.55f }), Tip.CheckRadius, ImDrawFlags.RoundCornersBottom);
         }
-        drawList.AddRect(min, max, Col(hovered ? Tip.Mist : Tip.Graphite), 0f, ImDrawFlags.None, 1f);
+        drawList.AddRect(min, max, Col(hovered ? Tip.Mist : Tip.Graphite), Tip.CheckRadius, ImDrawFlags.None, 1f);
     }
 }
