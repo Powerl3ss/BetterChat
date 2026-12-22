@@ -3,7 +3,7 @@
     "Author": "Powerl3ss",
     "Name": "BetterChat",
     "InternalName": "BetterChat",
-    "AssemblyVersion": "0.9.3.0",
+    "AssemblyVersion": "0.10.0.0",
     "Description": "/bchat affiche ou masque le chat, /bchat config ouvre les réglages, /bchat lock verrouille la position. Onglets, recherche, liens cliquables, messages privés par personne, mentions, anti-spam et historique, à la place du chat du jeu.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Powerl3ss/BetterChat",
@@ -27,6 +27,6 @@
     "IconUrl": "https://raw.githubusercontent.com/Powerl3ss/BetterChat/main/BetterChat/images/icon.png",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": 1797941171
+    "LastUpdate": 1797947700
   }
 ]
