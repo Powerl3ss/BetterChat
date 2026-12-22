@@ -402,7 +402,8 @@ public sealed class MessageList
         // la taisent, mais la montrent au survol.
         if (timeColumn > 0f && (times[index] || hovered))
         {
-            DrawOutlinedText(drawList, new Vector2(left, y), Cfg.SecondaryColor, line.TimeUtc.ToLocalTime().ToString("HH:mm"));
+            using (Tip.Fonts.Push(false, ImGui.GetFontSize()))
+                DrawOutlinedText(drawList, new Vector2(left, y), Cfg.SecondaryColor, line.TimeUtc.ToLocalTime().ToString("HH:mm"));
         }
 
         if (header)
@@ -1477,10 +1478,12 @@ public sealed class MessageList
             // Le fond des infobulles, éclairci au survol et à l'appui pour sentir le bouton.
             var lift = held ? 0.08f : hovered ? 0.04f : 0f;
             var fill = Tip.Background with { X = Tip.Background.X + lift, Y = Tip.Background.Y + lift, Z = Tip.Background.Z + lift };
+            // Du nouveau : fond ambre plein, flèche et texte sombres.
+            if (hasNews)
+                fill = Vector4.Lerp(news, Tip.Mist, lift * 4f);
             drawList.AddRectFilled(min, max, Col(fill), rounding);
-            // Du nouveau : la bordure et le texte passent au bleu de la flèche.
-            var border = hasNews ? news with { W = hovered ? 0.9f : 0.6f } : hovered ? Tip.Border with { W = 0.8f } : Tip.Border;
-            drawList.AddRect(min, max, Col(border), rounding, ImDrawFlags.None, 1f);
+            if (!hasNews)
+                drawList.AddRect(min, max, Col(hovered ? Tip.Border with { W = 0.8f } : Tip.Border), rounding, ImDrawFlags.None, 1f);
 
             var arrowLeft = min.X + paddingX;
             var textPos = new Vector2(arrowLeft + arrowWidth + gap - textInkLeft, MathF.Round(min.Y + paddingY - cellTop));
@@ -1489,9 +1492,9 @@ public sealed class MessageList
             // milieu de la case, c'est ce qui fait coïncider exactement le haut et le bas de la flèche avec eux.
             var cellCenter = textPos.Y + (cellTop + cellBottom) / 2f;
             var arrowTop = MathF.Ceiling(cellCenter - arrowHeight / 2f);
-            DrawDownArrow(drawList, arrowLeft, arrowTop, arrowWidth, arrowHeight, hasNews ? news : hovered ? TextMain : TextDim);
+            DrawDownArrow(drawList, arrowLeft, arrowTop, arrowWidth, arrowHeight, hasNews ? Tip.Carbon : hovered ? TextMain : TextDim);
 
-            drawList.AddText(textPos, Col(hasNews ? news : hovered ? TextMain : new Vector4(0.82f, 0.84f, 0.89f, 1f)), label);
+            drawList.AddText(textPos, Col(hasNews ? Tip.Carbon : hovered ? TextMain : new Vector4(0.82f, 0.84f, 0.89f, 1f)), label);
         }
 
         if (clicked)

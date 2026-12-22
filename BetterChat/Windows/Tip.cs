@@ -14,9 +14,9 @@ namespace BetterChat.Windows;
 
 /// <summary>
 /// Infobulles et menus communs à tous les plugins, dans le style « catalogue industriel » : fond carbone, angles droits,
-/// filets d'un pixel, texte Inter fin, une seule couleur (l'ambre) réservée à ce qui demande une action. Infobulles et
+/// filets d'un pixel, texte Inter normal (fin pour le secondaire), une seule couleur (l'ambre) réservée à ce qui demande une action. Infobulles et
 /// menus ont la même anatomie : un titre, un filet, puis des lignes séparées par des filets plus légers, chacune avec
-/// une icône grise, un trait « | » et le texte. Dans un menu, la ligne survolée s'inverse (fond clair, texte sombre).
+/// une icône grise, un trait « | » et le texte. Dans un menu, la ligne survolée s'éclaire à peine : le plein clair est réservé à ce qui est actif.
 /// Toutes les mesures suivent la taille du texte affiché.
 /// </summary>
 public static class Tip
@@ -40,6 +40,9 @@ public static class Tip
 
     /// <summary>Filet entre deux lignes.</summary>
     public static readonly Vector4 RuleSoft = Mist with { W = 0.08f };
+
+    /// <summary>Voile de la ligne survolée, dans les listes et les menus.</summary>
+    public static readonly Vector4 RowHover = Mist with { W = 0.13f };
 
     // Noms gardés pour le code des plugins : l'accent est désormais l'inversion claire.
     public static Func<Vector4> AccentProvider { get; set; } = () => Mist;
@@ -69,7 +72,7 @@ public static class Tip
     // ------------------------------------------------------------------ Police
 
     /// <summary>
-    /// Inter, embarquée dans le plugin : fine (300) pour le texte, normale (400) pour les titres. Les caractères absents
+    /// Inter, embarquée dans le plugin : normale (400) pour le texte et les titres, fine (300) pour le secondaire. Les caractères absents
     /// (japonais, symboles du jeu) viennent de la police du jeu, fusionnée derrière.
     /// </summary>
     public static class Fonts
@@ -168,8 +171,8 @@ public static class Tip
                            .Push(ImGuiCol.Border, Rule)
                            .Push(ImGuiCol.Separator, RuleSoft)
                            .Push(ImGuiCol.Text, Mist);
-        // Inter fine, à la taille du texte qui accompagne l'infobulle.
-        var font = Fonts.Push(false, ImGui.GetFontSize());
+        // Inter normale, à la taille du texte qui accompagne l'infobulle.
+        var font = Fonts.Push(true, ImGui.GetFontSize());
         ImGui.BeginTooltip();
         ImGui.SetWindowFontScale(1f);
         rows = 0;
@@ -241,7 +244,7 @@ public static class Tip
                            .Push(ImGuiCol.Border, Rule)
                            .Push(ImGuiCol.Separator, Rule)
                            .Push(ImGuiCol.Text, Mist);
-        return new PopupScope(style, colors, Fonts.Push(false, ImGui.GetFontSize()));
+        return new PopupScope(style, colors, Fonts.Push(true, ImGui.GetFontSize()));
     }
 
     private sealed class PopupScope(IDisposable style, IDisposable colors, IDisposable? font) : IDisposable
@@ -341,7 +344,8 @@ public static class Tip
     public static void Note(string text)
     {
         RowRule();
-        ImGui.TextColored(Graphite, text);
+        using (Fonts.Push(false, ImGui.GetFontSize()))
+            ImGui.TextColored(Graphite, text);
     }
 
     /// <summary>Les aides de clic ne sont plus affichées : on les laisse à la découverte.</summary>
@@ -373,7 +377,8 @@ public static class Tip
         if (!string.IsNullOrEmpty(detail))
         {
             ImGui.SameLine(0, U(6f));
-            ImGui.TextColored(Graphite, detail);
+            using (Fonts.Push(false, ImGui.GetFontSize()))
+                ImGui.TextColored(Graphite, detail);
         }
     }
 
@@ -480,7 +485,7 @@ public static class Tip
         return max.Y > min.Y ? (min.Y + max.Y) / 2f : ImGui.GetTextLineHeight() / 2f;
     }
 
-    /// <summary>Petite étiquette à angles droits, cerclée d'un filet.</summary>
+    /// <summary>Petite étiquette à angles droits, cerclée d'un filet ; une alerte est pleine, en ambre, texte sombre.</summary>
     public static void Pill(string text, Vector4 color)
     {
         var pad = new Vector2(U(6f), U(1f));
@@ -491,8 +496,12 @@ public static class Tip
         ImGui.Dummy(new Vector2(size.X, lineH));
         var min = new Vector2(MathF.Round(pos.X), MathF.Round(pos.Y + (lineH - size.Y) / 2f));
         var tint = Calm(color, text: true);
-        dl.AddRect(min, min + size, ImGui.GetColorU32(tint with { W = 0.6f }), 0f, ImDrawFlags.None, 1f);
-        dl.AddText(min + pad, ImGui.GetColorU32(tint), text);
+        var alert = tint.X == Amber.X && tint.Z == Amber.Z;
+        if (alert)
+            dl.AddRectFilled(min, min + size, ImGui.GetColorU32(tint));
+        else
+            dl.AddRect(min, min + size, ImGui.GetColorU32(tint with { W = 0.6f }), 0f, ImDrawFlags.None, 1f);
+        dl.AddText(min + pad, ImGui.GetColorU32(alert ? Carbon : tint), text);
     }
 
     /// <summary>Une case par étape (3 pour le Mini Cactpot), ou une barre au-delà de 12.</summary>
@@ -627,7 +636,7 @@ public static class Tip
 
     /// <summary>
     /// Ligne de menu : icône, trait, texte, puis à droite un raccourci, un interrupteur ou une coche. Survolée, elle
-    /// s'inverse. Une action risquée est en ambre. Le menu se ferme au clic ; renvoie vrai si on a cliqué.
+    /// s'éclaire légèrement. Une action risquée est en ambre. Le menu se ferme au clic ; renvoie vrai si on a cliqué.
     /// </summary>
     public static bool MenuItem(string label, FontAwesomeIcon icon, string? shortcut = null,
                                 bool? toggled = null, bool selected = false, bool danger = false)
@@ -648,16 +657,14 @@ public static class Tip
         var dl = ImGui.GetWindowDrawList();
         menuRowAbove = true;
 
-        // Survol : la ligne s'inverse, en ambre pour une action risquée.
+        // Survol : un voile gris, ambre pour une action risquée.
         var fg = danger ? Amber : Mist;
         var iconColor = danger ? Amber : Graphite;
         var barColor = Mist with { W = 0.22f };
         if (hovered)
         {
-            dl.AddRectFilled(min, max, ImGui.GetColorU32(danger ? Amber : Mist));
-            fg = Carbon;
-            iconColor = Carbon;
-            barColor = Carbon with { W = 0.30f };
+            dl.AddRectFilled(min, max, ImGui.GetColorU32(danger ? Amber with { W = 0.18f } : RowHover));
+            if (!danger) iconColor = Mist;
         }
 
         var textPos = new Vector2(min.X + MenuTextX, min.Y + MathF.Floor((rowH - lineH) / 2f));
@@ -688,14 +695,14 @@ public static class Tip
             var trackW = MathF.Round(trackH * 1.8f);
             var tMin = new Vector2(right - trackW, centerY - MathF.Round(trackH / 2f));
             var tMax = tMin + new Vector2(trackW, trackH);
-            var ink = hovered ? Carbon : Mist;
+            var ink = Mist;
             var inset = MathF.Max(2f, U(2f));
             var knob = trackH - inset * 2f;
             if (on)
             {
                 dl.AddRectFilled(tMin, tMax, ImGui.GetColorU32(ink));
                 var kMin = new Vector2(tMax.X - inset - knob, tMin.Y + inset);
-                dl.AddRectFilled(kMin, kMin + new Vector2(knob), ImGui.GetColorU32(hovered ? Mist : Carbon));
+                dl.AddRectFilled(kMin, kMin + new Vector2(knob), ImGui.GetColorU32(Carbon));
             }
             else
             {
@@ -713,13 +720,16 @@ public static class Tip
                 var (inkMin, inkMax) = GlyphInk(glyph[0], drawSize);
                 dl.AddText(ImGui.GetFont(), drawSize,
                            new Vector2(MathF.Round(right - inkMax.X), MathF.Round(textMiddle - (inkMin.Y + inkMax.Y) / 2f)),
-                           ImGui.GetColorU32(hovered ? Carbon : Mist), glyph);
+                           ImGui.GetColorU32(Mist), glyph);
             }
         }
         else if (shortcut is { Length: > 0 })
         {
-            var size = ImGui.CalcTextSize(shortcut);
-            dl.AddText(new Vector2(right - size.X, textPos.Y), ImGui.GetColorU32(hovered ? Carbon with { W = 0.6f } : Graphite), shortcut);
+            using (Fonts.Push(false, ImGui.GetFontSize()))
+            {
+                var size = ImGui.CalcTextSize(shortcut);
+                dl.AddText(new Vector2(right - size.X, textPos.Y), ImGui.GetColorU32(Graphite), shortcut);
+            }
         }
 
         if (clicked)

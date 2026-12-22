@@ -91,7 +91,7 @@ public sealed partial class ChatWindow
         else
             DrawOutlinedText(drawList, new Vector2(min.X + padX, textY), TextMain, label);
         if (badge != null)
-            DrawBadge(badge, min.X + padX + labelW + 6f * S, textY, true);
+            DrawBadge(badge, min.X + padX + labelW + 6f * S, textY);
 
         if (conversation != null && hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
         {

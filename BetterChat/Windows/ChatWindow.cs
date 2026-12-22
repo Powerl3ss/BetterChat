@@ -197,8 +197,8 @@ public sealed partial class ChatWindow : Window, IDisposable
     internal IFontHandle? ChatFont()
     {
         var px = MathF.Round(Math.Clamp(Cfg.FontSize, 10f, 36f));
-        // Inter fine, comme tous les plugins ; les caractères japonais et les symboles du jeu viennent de la police du jeu.
-        return Tip.Fonts.Get(false, px);
+        // Inter normale, comme tous les plugins ; les caractères japonais et les symboles du jeu viennent de la police du jeu.
+        return Tip.Fonts.Get(true, px);
     }
 
     // ------------------------------------------------------------ Petits dessins

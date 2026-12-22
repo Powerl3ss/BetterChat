@@ -76,7 +76,10 @@ public sealed partial class ChatWindow
         ImGui.CalcTextSize(feed.Settings.Name).X + TabRightPadding * 2f;
 
     /// <summary>Espace entre le nom de l'onglet et le nombre de non-lus.</summary>
-    private static float BadgeSpace => MathF.Round(Tip.U(4f));
+    private static float BadgeSpace => MathF.Round(Tip.U(3f));
+
+    /// <summary>Marge du nombre dans son étiquette ambre.</summary>
+    private static float BadgePad => Tip.U(2f);
 
     /// <summary>Taille du petit chiffre des messages non lus, en exposant dans le coin de l'onglet.</summary>
     private static float BadgeFontPx => MathF.Round(ImGui.GetFontSize() * 0.72f);
@@ -90,9 +93,9 @@ public sealed partial class ChatWindow
         get
         {
             float width;
-            using (Tip.Fonts.Push(false, BadgeFontPx))
+            using (Tip.Fonts.Push(true, BadgeFontPx))
                 width = ImGui.CalcTextSize("9+").X;
-            return MathF.Round(MathF.Max(TabPadding * 0.75f * S, width + BadgeSpace + 2f * S));
+            return MathF.Round(MathF.Max(TabPadding * 0.75f * S, width + BadgeSpace + BadgePad * 2f + 1f));
         }
     }
 
@@ -148,45 +151,22 @@ public sealed partial class ChatWindow
 
     private static float BadgeWidth(string text) => (BadgeDotSize + BadgeDotGap) * S + MeasureBadge(text).Width;
 
-    /// <summary>
-    /// Un petit point suivi du nombre, sans fond : discret, et il se lit sur n'importe quel décor.
-    /// Bleu d'ordinaire, rouge quand on te parle directement.
-    /// </summary>
-    /// <param name="textY">Position d'écriture du nom de l'onglet : les chiffres partagent sa ligne de base.</param>
-    private void DrawBadge(string text, float left, float textY, bool urgent, bool inverted = false)
+    /// <summary>Le nombre de messages non lus d'une conversation : en sombre sur une étiquette ambre pleine.</summary>
+    /// <param name="textY">Position d'écriture du nom : les chiffres partagent sa ligne de base.</param>
+    private static void DrawBadge(string text, float left, float textY)
     {
         var drawList = ImGui.GetWindowDrawList();
         var layout = MeasureBadge(text);
         var (top, bottom) = DigitInk();
-
-        // Messages non lus : un carré clair ; ambre quand ils demandent une réponse (mention, message privé).
-        // Sur l'onglet affiché (inversé), en sombre.
-        var dotColor = urgent ? Tip.Amber : inverted ? Tip.Carbon : Tip.Mist;
-        var digitColor = dotColor;
-
-        // Mêmes position et police que le nom de l'onglet : les chiffres sont sur sa ligne, au pixel près.
-        // Le point se centre sur le dessin réel des chiffres.
-        var inkLeft = left + (BadgeDotSize + BadgeDotGap) * S;
-        var originX = MathF.Round(inkLeft + layout.Width / 2f - layout.InkMiddle);
+        var width = MathF.Round(BadgeWidth(text));
         var originY = MathF.Floor(textY);
+        var pad = Tip.U(2f);
+        var min = new Vector2(MathF.Round(left), MathF.Round(originY + top) - pad);
+        drawList.AddRectFilled(min, new Vector2(min.X + width, MathF.Round(originY + bottom) + pad), Col(Tip.Amber));
 
-        var radius = BadgeDotSize / 2f * S;
-        var dotCenter = new Vector2(left + radius, MathF.Round(originY + (top + bottom) / 2f));
-        var dotMin = new Vector2(MathF.Round(dotCenter.X - radius), MathF.Round(dotCenter.Y - radius));
-        var dotMax = dotMin + new Vector2(MathF.Round(radius * 2f));
-        if (Cfg.TextOutline && Cfg.OutlineStrength > 0f && !inverted)
-            drawList.AddRectFilled(dotMin - new Vector2(MathF.Max(1f, S)), dotMax + new Vector2(MathF.Max(1f, S)),
-                                   Col(new Vector4(0f, 0f, 0f, 0.6f * Math.Clamp(Cfg.OutlineStrength, 0f, 1f))));
-        drawList.AddRectFilled(dotMin, dotMax, Col(dotColor));
-
+        var originX = MathF.Round(min.X + width / 2f - layout.InkMiddle);
         for (var i = 0; i < text.Length; i++)
-        {
-            var pos = new Vector2(originX + layout.PenX[i], originY);
-            if (inverted)
-                drawList.AddText(pos, Col(digitColor), text[i].ToString());
-            else
-                DrawOutlinedText(drawList, pos, digitColor, text[i].ToString());
-        }
+            drawList.AddText(new Vector2(originX + layout.PenX[i], originY), Col(Tip.Carbon), text[i].ToString());
     }
 
     private void DrawTab(int index, Vector2 pos, Vector2 size, bool active)
@@ -239,18 +219,21 @@ public sealed partial class ChatWindow
 
     /// <summary>
     /// Le nombre de messages non lus, en petit et en exposant juste après le nom de l'onglet, dans sa marge droite :
-    /// en ambre, comme le bouton « nouveau message », avec un contour sombre qui le garde lisible sur l'onglet affiché.
+    /// en sombre sur une étiquette ambre pleine, comme le bouton « nouveau message ».
     /// </summary>
     private void DrawSuperscriptBadge(string text, float nameRight, float capTop)
     {
         var drawList = ImGui.GetWindowDrawList();
-        using (Tip.Fonts.Push(false, BadgeFontPx))
+        using (Tip.Fonts.Push(true, BadgeFontPx))
         {
             // Le haut des chiffres un peu au-dessus du haut des majuscules du nom, comme un exposant.
-            var digitTop = Tip.GlyphInk('0', ImGui.GetFontSize()).Min.Y;
-            var left = nameRight + BadgeSpace - MessageList.TextInkBounds(text).Left;
-            var pos = new Vector2(MathF.Round(left), MathF.Round(capTop - digitTop - Tip.U(4f)));
-            DrawOutlinedText(drawList, pos, Tip.Amber, text);
+            var digits = Tip.GlyphInk('0', ImGui.GetFontSize());
+            var ink = MessageList.TextInkBounds(text);
+            var min = new Vector2(MathF.Round(nameRight + BadgeSpace), MathF.Round(capTop - Tip.U(4f)) - BadgePad);
+            var max = new Vector2(min.X + MathF.Ceiling(ink.Right - ink.Left) + BadgePad * 2f,
+                                  min.Y + MathF.Round(digits.Max.Y - digits.Min.Y) + BadgePad * 2f);
+            drawList.AddRectFilled(min, max, Col(Tip.Amber));
+            drawList.AddText(new Vector2(MathF.Round(min.X + BadgePad - ink.Left), MathF.Round(min.Y + BadgePad - digits.Min.Y)), Col(Tip.Carbon), text);
         }
     }
 

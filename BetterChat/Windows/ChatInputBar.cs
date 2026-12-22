@@ -377,14 +377,11 @@ public sealed class ChatInputBar
             }
 
             if (selected)
-                drawList.AddRectFilled(min, min + new Vector2(width, rowH), Col(Tip.Mist));
+                drawList.AddRectFilled(min, min + new Vector2(width, rowH), Col(Tip.RowHover));
 
             var textY = min.Y + MathF.Round((rowH - lineH) / 2f);
             var textW = Measure(entry.Text);
-            if (selected)
-                drawList.AddText(new Vector2(min.X + 6f * S, textY), Col(Tip.Carbon), entry.Text);
-            else
-                DrawOutlinedText(drawList, new Vector2(min.X + 6f * S, textY), TextMain, entry.Text);
+            DrawOutlinedText(drawList, new Vector2(min.X + 6f * S, textY), TextMain, entry.Text);
 
             // La catégorie, à droite, si elle tient.
             var titleW = Measure(entry.Title);
@@ -578,7 +575,7 @@ public sealed class ChatInputBar
         ImGui.Dummy(new Vector2(width, 1f));
     }
 
-    /// <summary>Une ligne du menu ; survolée, elle s'inverse. Renvoie vrai quand on clique dessus.</summary>
+    /// <summary>Une ligne du menu ; survolée, elle s'éclaire légèrement. Renvoie vrai quand on clique dessus.</summary>
     private bool ChannelRow(string id, float width, Vector4 color, FontAwesomeIcon? icon, string name, string detail, bool active, bool ruleAbove)
     {
         var rowH = ChannelRowHeight;
@@ -594,7 +591,7 @@ public sealed class ChatInputBar
         var clicked = ImGui.InvisibleButton(id, new Vector2(width, rowH));
         var hovered = ImGui.IsItemHovered();
         if (hovered)
-            dl.AddRectFilled(min, max, Col(Tip.Mist));
+            dl.AddRectFilled(min, max, Col(Tip.RowHover));
 
         var lineH = ImGui.GetTextLineHeight();
         var textY = MathF.Floor(min.Y + (rowH - lineH) / 2f);
@@ -611,7 +608,7 @@ public sealed class ChatInputBar
                 var size = ImGui.CalcTextSize(glyph) * scale;
                 dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * scale,
                            new Vector2(MathF.Round(min.X + ChannelMarkX - size.X / 2f), MathF.Round(middle - size.Y / 2f)),
-                           Col(hovered ? Tip.Carbon : ink), glyph);
+                           Col(ink), glyph);
             }
         }
         else
@@ -621,11 +618,11 @@ public sealed class ChatInputBar
             dl.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(ink));
         }
 
-        // Trait « | », puis le nom dans la couleur du canal (sombre sur la ligne inversée).
+        // Trait « | », puis le nom dans la couleur du canal.
         var half = MathF.Round(lineH * 0.42f);
         var bx = MathF.Round(min.X + ChannelBarX) + 0.5f;
-        dl.AddLine(new Vector2(bx, middle - half), new Vector2(bx, middle + half), Col(hovered ? Tip.Carbon with { W = 0.30f } : Tip.Mist with { W = 0.22f }), 1f);
-        dl.AddText(new Vector2(min.X + ChannelTextX, textY), Col(hovered ? Tip.Carbon : ink), name);
+        dl.AddLine(new Vector2(bx, middle - half), new Vector2(bx, middle + half), Col(Tip.Mist with { W = 0.22f }), 1f);
+        dl.AddText(new Vector2(min.X + ChannelTextX, textY), Col(ink), name);
 
         // Coche du canal actif, tout à droite ; la commande juste avant.
         var right = max.X - ChannelEdge;
@@ -637,15 +634,18 @@ public sealed class ChatInputBar
                 var scale = 0.75f;
                 var size = ImGui.CalcTextSize(glyph) * scale;
                 dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * scale,
-                           new Vector2(MathF.Round(right - size.X), MathF.Round(middle - size.Y / 2f)), Col(hovered ? Tip.Carbon : Tip.Mist), glyph);
+                           new Vector2(MathF.Round(right - size.X), MathF.Round(middle - size.Y / 2f)), Col(Tip.Mist), glyph);
             }
         }
         right -= lineH + Tip.U(10f);
 
         if (detail.Length > 0)
         {
-            var detailSize = ImGui.CalcTextSize(detail);
-            dl.AddText(new Vector2(right - detailSize.X, textY), Col(hovered ? Tip.Carbon with { W = 0.6f } : Tip.Graphite), detail);
+            using (Tip.Fonts.Push(false, ImGui.GetFontSize()))
+            {
+                var detailSize = ImGui.CalcTextSize(detail);
+                dl.AddText(new Vector2(right - detailSize.X, textY), Col(Tip.Graphite), detail);
+            }
         }
 
         return clicked;

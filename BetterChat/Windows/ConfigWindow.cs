@@ -154,7 +154,7 @@ public sealed partial class ConfigWindow : Window, IDisposable
 
         // Le contenu des pages est en Inter fine, comme les HUD ; la roue garde ses propres polices.
 
-        using var interFont = Tip.Fonts.Push(false, ImGui.GetFontSize());
+        using var interFont = Tip.Fonts.Push(true, ImGui.GetFontSize());
 
         if (!dial.Draw("BetterChat", Array.IndexOf(Sections, page), S, Accent,
                        i => page = Sections[i], DrawPage))
