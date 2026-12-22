@@ -166,8 +166,24 @@ public sealed partial class ChatWindow
         drawList.AddRectFilled(min, min + new Vector2(side), Col(Tip.Notice), Tip.CheckRadius);
         using (Tip.Fonts.Push(true, BadgeFontPx))
         {
-            drawList.AddText(Tip.CenterText(min, min + new Vector2(side), text), Col(Tip.Carbon), text);
+            DrawExact(drawList, min, min + new Vector2(side), text, Col(Tip.Carbon));
         }
+    }
+
+    /// <summary>
+    /// Écrit un texte au centre exact d'une case, en largeur. ImGui pose les textes au pixel entier : dans un carré aussi
+    /// petit, un demi-pixel de décalage se voit. Les lettres sont donc glissées de la fraction manquante, ce que la police
+    /// permet sans flou (elle est dessinée avec deux fois plus de finesse en largeur). La hauteur reste au pixel entier.
+    /// </summary>
+    private static unsafe void DrawExact(ImDrawListPtr drawList, Vector2 min, Vector2 max, string text, uint color)
+    {
+        var (left, right) = Tip.TextInk(text);
+        var exact = (min.X + max.X - left - right) / 2f;
+        var whole = MathF.Floor(exact);
+        var first = drawList.VtxBuffer.Size;
+        drawList.AddText(new Vector2(whole, Tip.CenterText(min, max, text).Y), color, text);
+        for (var i = first; i < drawList.VtxBuffer.Size; i++)
+            drawList.VtxBuffer.Data[i].Pos.X += exact - whole;
     }
 
     private void DrawTab(int index, Vector2 pos, Vector2 size, bool active, float padding)
