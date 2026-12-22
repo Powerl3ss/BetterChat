@@ -156,16 +156,15 @@ public sealed partial class ChatWindow
 
     /// <summary>
     /// L'étiquette ambre des messages non lus, à partir de son coin en haut à gauche : toujours le même carré, avec le
-    /// nombre centré dedans. « 9+ » s'écrit un peu plus petit pour y tenir.
+    /// nombre centré dedans et la même taille de texte, « 9+ » compris.
     /// </summary>
     private static void DrawBadge(string text, Vector2 min)
     {
         min = new Vector2(MathF.Round(min.X), MathF.Round(min.Y));
         var side = BadgeSide;
-        var px = text.Length > 1 ? MathF.Round(BadgeFontPx * 0.8f) : BadgeFontPx;
         var drawList = ImGui.GetWindowDrawList();
         drawList.AddRectFilled(min, min + new Vector2(side), Col(Tip.Amber));
-        using (Tip.Fonts.Push(true, px))
+        using (Tip.Fonts.Push(true, BadgeFontPx))
         {
             var digits = Tip.GlyphInk('0', ImGui.GetFontSize());
             var ink = MessageList.TextInkBounds(text);
