@@ -312,8 +312,14 @@ internal static class Ui
         var fill = Math.Clamp(progress, 0f, 1f);
         if (fill > 0f)
         {
-            var top = MathF.Round(max.Y - (max.Y - min.Y) * fill);
-            drawList.AddRectFilled(new Vector2(min.X, top), max, Col(Tip.Done with { W = 0.55f }), Tip.CheckRadius, ImDrawFlags.RoundCornersBottom);
+            // Au moins un pixel visible au-dessus du cadre, dès la première étape.
+            var top = MathF.Min(MathF.Round(max.Y - (max.Y - min.Y) * fill), max.Y - 2f);
+            // Toute la case, à l'intérieur du cadre, coupée à la bonne hauteur : le remplissage garde l'arrondi du cadre
+            // et n'en sort jamais, même quand il ne fait que quelques pixels.
+            var inset = Vector2.One;
+            drawList.PushClipRect(new Vector2(min.X, top), max, true);
+            drawList.AddRectFilled(min + inset, max - inset, Col(Tip.Done with { W = 0.55f }), MathF.Max(0f, Tip.CheckRadius - 1f));
+            drawList.PopClipRect();
         }
         drawList.AddRect(min, max, Col(hovered ? Tip.Mist : Tip.Graphite), Tip.CheckRadius, ImDrawFlags.None, 1f);
     }

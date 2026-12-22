@@ -741,7 +741,14 @@ public static class Tip
         dl.AddRect(pos, pos + new Vector2(width, h), ImGui.GetColorU32(Rule), PillRadius, ImDrawFlags.None, 1f);
         var fill = width * Math.Clamp(fraction, 0f, 1f);
         if (fill > 0)
-            dl.AddRectFilled(pos, pos + new Vector2(MathF.Max(fill, 1f), h), ImGui.GetColorU32(color is { } c ? Calm(c, text: true) : Gauge), PillRadius);
+        {
+            // Au tout début, le remplissage est plus étroit que l'arrondi : il est coupé dans la forme de la barre.
+            fill = MathF.Max(fill, 1f);
+            var narrow = PillRadius > 0f && fill < h;
+            if (narrow) dl.PushClipRect(pos, pos + new Vector2(MathF.Ceiling(fill), h), true);
+            dl.AddRectFilled(pos, pos + new Vector2(narrow ? h : fill, h), ImGui.GetColorU32(color is { } c ? Calm(c, text: true) : Gauge), PillRadius);
+            if (narrow) dl.PopClipRect();
+        }
         ImGui.Dummy(new Vector2(width, h));
     }
 
