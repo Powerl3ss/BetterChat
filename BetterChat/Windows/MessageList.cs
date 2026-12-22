@@ -1371,22 +1371,6 @@ public sealed class MessageList
             DrawJumpToBottom(size);
     }
 
-    /// <summary>Bords réels du dessin d'un texte par rapport à sa position d'écriture, sans les vides aux extrémités.</summary>
-    internal static unsafe (float Left, float Right) TextInkBounds(string text)
-    {
-        var width = ImGui.CalcTextSize(text).X;
-        var font = ImGui.GetFont();
-        if (text.Length == 0 || font.FontSize <= 0f)
-            return (0f, width);
-
-        var scale = ImGui.GetFontSize() / font.FontSize;
-        var first = font.FindGlyph(text[0]);
-        var last = font.FindGlyph(text[^1]);
-        var left = first != null ? first->X0 * scale : 0f;
-        var rightGap = last != null ? (last->AdvanceX - last->X1) * scale : 0f;
-        return (left, width - rightGap);
-    }
-
     /// <summary>Flèche tracée à la main, à la hauteur des chiffres du texte à côté d'elle.</summary>
     private static void DrawDownArrow(ImDrawListPtr drawList, float left, float top, float width, float height, Vector4 color)
     {
@@ -1427,7 +1411,7 @@ public sealed class MessageList
         // se calcule autour de cette case, avec les marges des infobulles, pour que le texte tombe au milieu.
         var (cellTop, cellBottom) = DigitInk();
         var cellHeight = cellBottom - cellTop;
-        var (textInkLeft, textInkRight) = TextInkBounds(label);
+        var (textInkLeft, textInkRight) = Tip.TextInk(label);
 
         var paddingX = Tip.Padding.X;
         var paddingY = Tip.Padding.Y;

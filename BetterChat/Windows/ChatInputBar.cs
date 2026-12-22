@@ -442,7 +442,7 @@ public sealed class ChatInputBar
         var maxLabel = Tip.R(170f);
         // Centrage sur le dessin réel des lettres, pas sur leur case : la police laisse un vide après la dernière
         // lettre, qui faisait paraître la marge droite plus grande que la gauche.
-        var (inkLeft, inkRight) = MessageList.TextInkBounds(label);
+        var (inkLeft, inkRight) = Tip.TextInk(label);
         var labelW = MathF.Min(inkRight - inkLeft, maxLabel);
         var pad = Tip.R(EdgeMargin);
         var sq = MathF.Max(2f, MathF.Round(Tip.U(3f)));
@@ -464,11 +464,13 @@ public sealed class ChatInputBar
         var tint = hovered || ImGui.IsPopupOpen("##channelMenu") ? 0.22f : 0.12f;
         drawList.AddRectFilled(min, min + size, Col(color with { W = tint }));
 
-        var textY = MathF.Floor(min.Y + (height - ImGui.GetTextLineHeight()) / 2f);
-        var sc = new Vector2(MathF.Round(min.X + pad + sq), MathF.Round(textY + Tip.CapMiddle()));
+        // Le carré et le nom forment un tout, au centre exact de la case en largeur comme en hauteur.
+        var left = Tip.Snap(min.X + (size.X - sq * 2f - gap - labelW) / 2f);
+        var textY = Tip.Snap(min.Y + height / 2f - Tip.CapMiddle());
+        var sc = new Vector2(left + sq, Tip.Snap(textY + Tip.CapMiddle()));
         drawList.AddRectFilled(sc - new Vector2(sq), sc + new Vector2(sq), Col(color with { W = 1f }));
 
-        var textPos = new Vector2(MathF.Round(min.X + pad + sq * 2f + gap - inkLeft), textY);
+        var textPos = new Vector2(Tip.Snap(left + sq * 2f + gap - inkLeft), textY);
         drawList.PushClipRect(min, min + new Vector2(size.X - pad / 2f, height), true);
         DrawOutlinedText(drawList, textPos, color, label);
         drawList.PopClipRect();

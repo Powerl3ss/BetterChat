@@ -32,12 +32,12 @@ internal abstract class SettingsPanel : Window, IDisposable
     private static readonly (string Id, float[][] Lines, Vector2 Dot)[] Family =
     {
         ("DailyToDo", new[] { new[] { 10f, 17, 14, 21, 22, 11 }, new[] { 10f, 25.5f, 20, 25.5f } }, new(24, 23)),
-        ("BigBrother", new[] { new[] { 6f, 19, 13, 12, 25, 12, 32, 19, 25, 26, 13, 26, 6, 19 } }, new(16, 16)),
+        ("BigBrother", new[] { new[] { 6f, 19, 13, 12, 25, 12, 32, 19, 25, 26, 13, 26, 6, 19 } }, new(16.5f, 16.5f)),
         ("Pomme", new[] { new[] { 15f, 26, 15, 11, 27, 8.5f, 27, 23.5f }, new[] { 22f, 21.5f, 27, 21.5f, 27, 26.5f, 22, 26.5f, 22, 21.5f } }, new(10, 24)),
         ("BetterChat", new[] { new[] { 8f, 10, 30, 10, 30, 24, 17, 24, 12, 29, 12, 24, 8, 24, 8, 10 }, new[] { 20f, 17.5f, 26, 17.5f } }, new(12, 15)),
         ("MarketTip", new[] { new[] { 10f, 28, 10, 20 }, new[] { 16f, 28, 16, 15 }, new[] { 22f, 28, 22, 18 }, new[] { 28f, 28, 28, 13 } }, new(25.5f, 8)),
         ("MiniRadar", new[] { Circle(19f, 19f, 11.5f), new[] { 19f, 15.5f, 19, 22.5f }, new[] { 15.5f, 19, 22.5f, 19 } }, new(23, 10.5f)),
-        ("Cartographe", new[] { new[] { 8f, 8, 18, 8, 18, 18, 8, 18, 8, 8 }, new[] { 20f, 20, 30, 20, 30, 30, 20, 30, 20, 20 }, new[] { 8f, 20, 18, 20, 18, 30, 8, 30, 8, 20 } }, new(22, 10)),
+        ("Cartographe", new[] { new[] { 8f, 8, 18, 8, 18, 18, 8, 18, 8, 8 }, new[] { 20f, 20, 30, 20, 30, 30, 20, 30, 20, 20 }, new[] { 8f, 20, 18, 20, 18, 30, 8, 30, 8, 20 } }, new(22.5f, 10.5f)),
     };
 
     private const int CircleSides = 40;
@@ -216,7 +216,11 @@ internal abstract class SettingsPanel : Window, IDisposable
 
     /// <summary>Texte dont les majuscules sont centrées sur la hauteur donnée.</summary>
     protected static void TextAt(float x, float middle, string text, Vector4 color) =>
-        ImGui.GetWindowDrawList().AddText(new Vector2(MathF.Round(x), MathF.Round(middle - Tip.CapMiddle())), Col(color), text);
+        ImGui.GetWindowDrawList().AddText(new Vector2(Tip.Snap(x), Tip.Snap(middle - Tip.CapMiddle())), Col(color), text);
+
+    /// <summary>Texte au centre exact d'une case.</summary>
+    private static void TextIn(Vector2 min, Vector2 max, string text, Vector4 color) =>
+        ImGui.GetWindowDrawList().AddText(Tip.CenterText(min, max, text), Col(color), text);
 
     /// <summary>Icône dont le dessin est centré sur un point.</summary>
     protected static void IconAt(FontAwesomeIcon icon, Vector2 center, Vector4 color, float size = 14f)
@@ -227,7 +231,7 @@ internal abstract class SettingsPanel : Window, IDisposable
             var glyph = icon.ToIconString();
             var (min, max) = Tip.GlyphInk(glyph[0], px);
             var pos = center - (min + max) / 2f;
-            ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), px, new Vector2(MathF.Round(pos.X), MathF.Round(pos.Y)), Col(color), glyph);
+            ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), px, Tip.Snap(pos), Col(color), glyph);
         }
     }
 
@@ -423,18 +427,30 @@ internal abstract class SettingsPanel : Window, IDisposable
     {
         var drawList = ImGui.GetWindowDrawList();
         var k = P(34f) / 38f;
-        var origin = center - new Vector2(19f * k);
-        Vector2 At(float x, float y) => new(MathF.Round(origin.X + x * k) + 0.5f, MathF.Round(origin.Y + y * k) + 0.5f);
+        var side = P(5f);
+        // Placé par son centre, pour rester au milieu des traits qui l'entourent (l'œil de BigBrother, par exemple).
+        var square = Tip.Snap((dot + new Vector2(2.5f)) * k + new Vector2(0.5f - side / 2f));
+        // Les traits droits tombent sur des pixels entiers ; un cercle y perdrait sa forme.
+        Vector2 At(float[] line, int i) => line.Length > CircleSides
+            ? new Vector2(line[i], line[i + 1]) * k
+            : new Vector2(MathF.Round(line[i] * k), MathF.Round(line[i + 1] * k));
+
+        // Le dessin entier, carré ambre compris, est au centre de la case : son cadre réel est mesuré, trait d'un pixel compris.
+        var (low, high) = (square, square + new Vector2(side));
+        foreach (var line in lines)
+            for (var i = 0; i + 1 < line.Length; i += 2)
+            {
+                low = Vector2.Min(low, At(line, i));
+                high = Vector2.Max(high, At(line, i) + Vector2.One);
+            }
+        var origin = Tip.Snap(center - (low + high) / 2f);
         foreach (var line in lines)
         {
-            // Les traits droits tombent sur des pixels entiers ; un cercle y perdrait sa forme.
-            var curve = line.Length > CircleSides;
             for (var i = 0; i + 1 < line.Length; i += 2)
-                drawList.PathLineTo(curve ? origin + new Vector2(line[i], line[i + 1]) * k + new Vector2(0.5f) : At(line[i], line[i + 1]));
+                drawList.PathLineTo(origin + At(line, i) + new Vector2(0.5f));
             drawList.PathStroke(Col(color), ImDrawFlags.None, MathF.Max(1f, 1.3f * S));
         }
-        var min = new Vector2(MathF.Round(origin.X + dot.X * k), MathF.Round(origin.Y + dot.Y * k));
-        drawList.AddRectFilled(min, min + new Vector2(P(5f)), Col(Tip.Amber));
+        drawList.AddRectFilled(origin + square, origin + square + new Vector2(side), Col(Tip.Amber));
     }
 
     /// <summary>Passe la main à un autre plugin de la famille, à la même place.</summary>
@@ -520,7 +536,8 @@ internal abstract class SettingsPanel : Window, IDisposable
             var active = i == tab;
             if (active) Fill(a, b, Tip.Mist);
             else if (ImGui.IsItemHovered()) Fill(a, b, Tip.RowHover);
-            TextAt(x + pad, middle, label, active ? Tip.Carbon : Tip.Mist);
+            // Le nom est au centre ; avec un compte, c'est l'ensemble des deux qui l'est.
+            TextIn(a, new Vector2(b.X - badges[i], b.Y), label, active ? Tip.Carbon : Tip.Mist);
             if (counts[i] > 0) Badge(new Vector2(b.X - pad - BadgeWidth(counts[i]), middle), counts[i]);
             Fill(new Vector2(b.X, min.Y), new Vector2(b.X + 1f, b.Y), Tip.Rule);
             x = b.X + 1f;
@@ -540,7 +557,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         var min = new Vector2(MathF.Round(leftMiddle.X), MathF.Round(leftMiddle.Y) - half);
         var w = MathF.Round(ImGui.CalcTextSize(count.ToString()).X + P(8f));
         Fill(min, min + new Vector2(w, half * 2f), Tip.Amber);
-        TextAt(min.X + P(4f), min.Y + half, count.ToString(), Tip.Carbon);
+        TextIn(min, min + new Vector2(w, half * 2f), count.ToString(), Tip.Carbon);
     }
 
     private static bool HeaderCell(string id, FontAwesomeIcon icon, Vector2 min, bool active)
@@ -811,7 +828,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         for (var column = -1; column <= 1; column += 2)
             for (var line = -1; line <= 1; line++)
             {
-                var at = new Vector2(MathF.Round(center.X + column * 2.5f * S - side / 2f), MathF.Round(center.Y + line * 5f * S - side / 2f));
+                var at = Tip.Snap(new Vector2(center.X + column * 2f * S - side / 2f, center.Y + line * 5f * S - side / 2f));
                 Fill(at, at + new Vector2(side), held || hovered ? Tip.Mist : Tip.Graphite);
             }
         if (held || hovered) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNs);
@@ -923,7 +940,8 @@ internal abstract class SettingsPanel : Window, IDisposable
             Fill(new Vector2(min.X, min.Y + H - P(8f)), new Vector2(min.X + width, min.Y + H - P(8f) + 1f), FieldBorder);
         }
         var w = ImGui.CalcTextSize(text).X;
-        TextAt(centered ? min.X + (width - w) / 2f : min.X + width - w, rowMin.Y + H / 2f, text, Tip.Mist);
+        if (centered) TextIn(new Vector2(min.X, rowMin.Y), new Vector2(min.X + width, rowMin.Y + H), text, Tip.Mist);
+        else TextAt(min.X + width - w, rowMin.Y + H / 2f, text, Tip.Mist);
         return null;
     }
 
@@ -1016,7 +1034,7 @@ internal abstract class SettingsPanel : Window, IDisposable
             var active = on(i);
             if (active) Fill(a, b, Tip.Mist);
             else if (ImGui.IsItemHovered()) Fill(a, b, Tip.RowHover);
-            TextAt(x + P(12f), (a.Y + b.Y) / 2f, items[i], active ? Tip.Carbon : Tip.Mist);
+            TextIn(a, b, items[i], active ? Tip.Carbon : Tip.Mist);
             x = b.X + 1f;
             if (i < items.Count - 1) Fill(new Vector2(b.X, a.Y), new Vector2(b.X + 1f, b.Y), Tip.Rule);
         }
@@ -1137,7 +1155,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         if (hovered) Fill(min, min + size, tone with { W = 0.13f });
         Frame(min, min + size, hovered ? tone : FieldBorder);
         using var font = Tip.Fonts.Push(true, P(16f));
-        TextAt(min.X + (size.X - ImGui.CalcTextSize(text).X) / 2f, min.Y + size.Y / 2f, text, tone);
+        TextIn(min, min + size, text, tone);
         return clicked;
     }
 

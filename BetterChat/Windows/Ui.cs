@@ -128,7 +128,7 @@ internal static class Ui
         using (ImRaii.PushFont(UiBuilder.IconFont))
         {
             var size = px > 0f ? px : ImGui.GetFontSize();
-            drawList.AddText(ImGui.GetFont(), size, new Vector2(MathF.Round(pos.X), MathF.Round(pos.Y)), Col(color), icon.ToIconString());
+            drawList.AddText(ImGui.GetFont(), size, Tip.Snap(pos), Col(color), icon.ToIconString());
         }
     }
 
@@ -257,7 +257,7 @@ internal static class Ui
             drawList.AddRect(min, max, Col(hovered ? tone with { W = 0.7f } : Line), 0f, ImDrawFlags.None, 1f);
             fg = danger ? Tip.Amber : TextMain;
         }
-        drawList.AddText(new Vector2(MathF.Round(min.X + (size.X - textSize.X) / 2f), MathF.Round(min.Y + (size.Y - textSize.Y) / 2f)), Col(fg), label);
+        drawList.AddText(Tip.CenterText(min, max, label), Col(fg), label);
         return clicked;
     }
 
@@ -271,8 +271,9 @@ internal static class Ui
         var half = MathF.Round(CapHeight() / 2f + Tip.U(3f));
         var width = MathF.Round(ImGui.CalcTextSize(text).X + padX * 2f);
         var min = new Vector2(MathF.Round(right - width), MathF.Round(axis) - half);
-        drawList.AddRectFilled(min, new Vector2(min.X + width, MathF.Round(axis) + half), Col(Tip.Amber));
-        drawList.AddText(new Vector2(min.X + padX, MathF.Round(axis - CapMiddle())), Col(Tip.Carbon), text);
+        var max = new Vector2(min.X + width, MathF.Round(axis) + half);
+        drawList.AddRectFilled(min, max, Col(Tip.Amber));
+        drawList.AddText(Tip.CenterText(min, max, text), Col(Tip.Carbon), text);
         return width;
     }
 

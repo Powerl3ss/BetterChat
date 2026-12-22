@@ -518,6 +518,40 @@ public static class Tip
         return (new Vector2(found->X0, found->Y0) * k, new Vector2(found->X1, found->Y1) * k);
     }
 
+    /// <summary>
+    /// Pixel entier le plus proche. Un demi-pixel va toujours du même côté (en haut, à gauche) : avec l'arrondi habituel,
+    /// il changeait de côté selon la place de la fenêtre à l'écran.
+    /// </summary>
+    internal static float Snap(float value) => MathF.Ceiling(value - 0.501f);
+
+    internal static Vector2 Snap(Vector2 value) => new(Snap(value.X), Snap(value.Y));
+
+    /// <summary>Bords réels du dessin d'un texte par rapport à sa position d'écriture, sans les vides aux extrémités.</summary>
+    internal static unsafe (float Left, float Right) TextInk(string text)
+    {
+        var width = ImGui.CalcTextSize(text).X;
+        var font = ImGui.GetFont();
+        if (text.Length == 0 || font.FontSize <= 0f)
+            return (0f, width);
+
+        var scale = ImGui.GetFontSize() / font.FontSize;
+        var first = font.FindGlyph(text[0]);
+        var last = font.FindGlyph(text[^1]);
+        var left = first != null ? first->X0 * scale : 0f;
+        var rightGap = last != null ? (last->AdvanceX - last->X1) * scale : 0f;
+        return (left, width - rightGap);
+    }
+
+    /// <summary>
+    /// Où écrire un texte pour que son dessin soit au centre d'une case : ses lettres en largeur, ses majuscules en
+    /// hauteur. Tout texte placé dans une case passe par ici.
+    /// </summary>
+    internal static Vector2 CenterText(Vector2 min, Vector2 max, string text)
+    {
+        var (left, right) = TextInk(text);
+        return Snap(new Vector2((min.X + max.X - left - right) / 2f, (min.Y + max.Y) / 2f - CapMiddle()));
+    }
+
     /// <summary>Milieu des majuscules de la police active, depuis le haut de la ligne : le centre visuel du texte.</summary>
     internal static float CapMiddle()
     {
@@ -541,7 +575,7 @@ public static class Tip
             dl.AddRectFilled(min, min + size, ImGui.GetColorU32(tint));
         else
             dl.AddRect(min, min + size, ImGui.GetColorU32(tint with { W = 0.6f }), 0f, ImDrawFlags.None, 1f);
-        dl.AddText(min + pad, ImGui.GetColorU32(alert ? Carbon : tint), text);
+        dl.AddText(CenterText(min, min + size, text), ImGui.GetColorU32(alert ? Carbon : tint), text);
     }
 
     /// <summary>Une case par étape (3 pour le Mini Cactpot), ou une barre au-delà de 12.</summary>

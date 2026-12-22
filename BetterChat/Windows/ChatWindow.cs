@@ -329,7 +329,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         var drawList = ImGui.GetWindowDrawList();
 
         var isCross = icon == FontAwesomeIcon.Times;
-        var center = new Vector2(MathF.Round(min.X + box.X / 2f), MathF.Round(min.Y + box.Y / 2f));
+        var center = min + box / 2f;
 
         // Une case : le fond remplit exactement le bouton. Actif, il s'inverse (fond clair, icône sombre).
         if (active)

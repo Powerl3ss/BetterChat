@@ -166,10 +166,7 @@ public sealed partial class ChatWindow
         drawList.AddRectFilled(min, min + new Vector2(side), Col(Tip.Amber));
         using (Tip.Fonts.Push(true, BadgeFontPx))
         {
-            var digits = Tip.GlyphInk('0', ImGui.GetFontSize());
-            var ink = MessageList.TextInkBounds(text);
-            drawList.AddText(new Vector2(MathF.Round(min.X + (side - ink.Left - ink.Right) / 2f),
-                                         MathF.Round(min.Y + (side - digits.Min.Y - digits.Max.Y) / 2f)), Col(Tip.Carbon), text);
+            drawList.AddText(Tip.CenterText(min, min + new Vector2(side), text), Col(Tip.Carbon), text);
         }
     }
 
@@ -198,23 +195,22 @@ public sealed partial class ChatWindow
         }
 
         var badge = BadgeText(feed);
-        var textY = MathF.Floor(min.Y + (size.Y - ImGui.GetTextLineHeight()) / 2f);
         // Le nom au centre de la case, avec la même marge à gauche et à droite ; le chiffre se loge dans celle de droite.
         var name = MessageList.Fit(feed.Settings.Name, MathF.Max(size.X - padding * 2f + 1f, 4f));
-        var textX = MathF.Round(min.X + (size.X - ImGui.CalcTextSize(name).X) / 2f);
+        var textPos = Tip.CenterText(min, max, name);
 
         drawList.PushClipRect(min, max, true);
         if (active)
-            drawList.AddText(new Vector2(textX, textY), Col(Tip.Carbon), name);
+            drawList.AddText(textPos, Col(Tip.Carbon), name);
         else
-            DrawOutlinedText(drawList, new Vector2(textX, textY), hovered ? TextMain : TextDim, name);
+            DrawOutlinedText(drawList, textPos, hovered ? TextMain : TextDim, name);
         drawList.PopClipRect();
 
         if (badge != null)
         {
             // Juste après le nom, un peu au-dessus du haut des majuscules, comme un exposant. Elle ne sort pas de l'onglet.
-            var nameRight = textX + MessageList.TextInkBounds(name).Right;
-            var capTop = textY + Tip.GlyphInk('E', ImGui.GetFontSize()).Min.Y;
+            var nameRight = textPos.X + Tip.TextInk(name).Right;
+            var capTop = textPos.Y + Tip.GlyphInk('E', ImGui.GetFontSize()).Min.Y;
             DrawBadge(badge, new Vector2(MathF.Min(MathF.Round(nameRight) + BadgeSpace, max.X - BadgeSide), capTop - Tip.U(5f)));
         }
     }

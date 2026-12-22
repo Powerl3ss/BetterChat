@@ -59,7 +59,6 @@ public sealed partial class ChatWindow
     /// <summary>Une pastille, si elle tient dans la largeur. Renvoie vrai au clic.</summary>
     private bool DrawConversationPill(string id, string label, TellConversation? conversation, bool selected, ref float x, float y, float height, float limit)
     {
-        var lineH = ImGui.GetTextLineHeight();
         var padX = Tip.R(9f);
         var badge = conversation is { Unread: > 0 } ? (conversation.Unread > 9 ? "9+" : conversation.Unread.ToString()) : null;
         var labelW = Measure(label);
@@ -85,13 +84,15 @@ public sealed partial class ChatWindow
             drawList.AddRect(min, min + new Vector2(width, height), Col(Line), 0f, ImDrawFlags.None, 1f);
         }
 
-        var textY = MathF.Round(min.Y + (height - lineH) / 2f);
+        // Le nom au centre de la puce ; avec un compte, c'est l'ensemble des deux qui l'est.
+        var badgeW = badge != null ? Tip.R(6f) + BadgeSide : 0f;
+        var textPos = Tip.CenterText(min, min + new Vector2(width - badgeW, height), label);
         if (selected)
-            drawList.AddText(new Vector2(min.X + padX, textY), Col(Tip.Carbon), label);
+            drawList.AddText(textPos, Col(Tip.Carbon), label);
         else
-            DrawOutlinedText(drawList, new Vector2(min.X + padX, textY), TextMain, label);
+            DrawOutlinedText(drawList, textPos, TextMain, label);
         if (badge != null)
-            DrawBadge(badge, new Vector2(min.X + padX + labelW + Tip.R(6f), textY + Tip.CapMiddle() - BadgeSide / 2f));
+            DrawBadge(badge, new Vector2(min.X + width - padX - BadgeSide, min.Y + (height - BadgeSide) / 2f));
 
         if (conversation != null && hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
         {
