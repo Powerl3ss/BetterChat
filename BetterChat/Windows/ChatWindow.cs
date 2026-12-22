@@ -126,9 +126,10 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// <summary>L'apparence commune à la fenêtre de chat et aux onglets détachés.</summary>
     internal static void PushWindowStyle(Configuration cfg, out IDisposable style, out IDisposable colors)
     {
+        Frame = cfg.HudBorder ? 1f : 0f;
         style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
                       .Push(ImGuiStyleVar.WindowRounding, 0f)
-                      .Push(ImGuiStyleVar.WindowBorderSize, 1f)
+                      .Push(ImGuiStyleVar.WindowBorderSize, Frame)
                       .Push(ImGuiStyleVar.ScrollbarSize, 6f * S)
                       .Push(ImGuiStyleVar.ScrollbarRounding, 0f)
                       .Push(ImGuiStyleVar.PopupRounding, 0f)
@@ -283,10 +284,10 @@ public sealed partial class ChatWindow : Window, IDisposable
     }
 
     /// <summary>
-    /// Épaisseur du contour de la fenêtre. Il occupe la première et la dernière ligne et colonne de pixels : les cases
+    /// Épaisseur du contour de la fenêtre, 0 quand il est désactivé. Il occupe la première et la dernière ligne et colonne de pixels : les cases
     /// se placent à l'intérieur, pour que chaque icône soit au centre exact de la case visible.
     /// </summary>
-    internal const float Frame = 1f;
+    internal static float Frame { get; private set; } = 1f;
 
     /// <summary>
     /// Une rangée de cases carrées collées au bord droit, de droite à gauche, séparées par des filets verticaux :

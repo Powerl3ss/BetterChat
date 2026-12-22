@@ -47,10 +47,10 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
 
     private void ChatPage()
     {
-        Group("Chat");
+        Group("Fenêtre");
         if (plugin.OtherChatPluginLoaded)
             Note("Chat 2 est actif et remplace aussi le chat du jeu : les deux se disputeraient la touche Entrée. BetterChat ne masque rien tant qu'il est chargé. Le désactiver dans /xlplugins.", true);
-        Toggle("Afficher BetterChat", "Aussi avec /bchat. Masqué, le chat du jeu revient.", Cfg.ChatVisible, D.ChatVisible, v =>
+        Toggle("Afficher", "Aussi avec /bchat. Masqué, le chat du jeu revient.", Cfg.ChatVisible, D.ChatVisible, v =>
         {
             if (v != Cfg.ChatVisible) plugin.ToggleChat();
         });
@@ -63,7 +63,7 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
         });
 
         Group("Visibilité");
-        Several("Masquer quand", "Plusieurs choix possibles. La touche du chat le réaffiche jusqu'à la fin du combat ou de l'instance.",
+        Several("Masquer quand", "Plusieurs choix possibles. L'affichage revient tout seul ensuite. La touche du chat le réaffiche avant.",
                 ("En combat", Cfg.HideInCombat, D.HideInCombat, v => Cfg.HideInCombat = v),
                 ("En instance", Cfg.HideInDuty, D.HideInDuty, v => Cfg.HideInDuty = v));
 
@@ -77,91 +77,7 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
 
         Group("Historique");
         Toggle("Garder les messages entre deux sessions", "Sur ce PC uniquement, un fichier par personnage. Le combat n'est jamais enregistré.", Cfg.KeepHistory, D.KeepHistory, v => Cfg.KeepHistory = v);
-        Slider("Messages relus au lancement", "Combien de messages reviennent à la connexion.", Cfg.HistoryLines, D.HistoryLines, 100f, 5000f, 100f, "", v => Cfg.HistoryLines = (int)MathF.Round(v), Cfg.KeepHistory);
-        Slider("Messages gardés en mémoire", "Au-delà, les plus anciens sont retirés, le combat en premier.", Cfg.MemoryLines, D.MemoryLines, 1000f, 30000f, 500f, "", v =>
-        {
-            Cfg.MemoryLines = (int)MathF.Round(v);
-            plugin.Messages.Capacity = Cfg.MemoryLines;
-        });
         Command("Effacer tous les messages", "Ceux de la mémoire et le fichier du personnage.", "Effacer", () => Confirm("Tout effacer, fichier compris", FontAwesomeIcon.Trash, plugin.ClearMessages), danger: true);
-
-        if (!Drawing) return;
-        var data = Activity();
-        Today(data);
-        Week(data);
-
-        Group("Pour bien démarrer");
-        Note("Entrée ouvre la saisie. Les flèches haut et bas rappellent les derniers messages.");
-        Note("Changer de canal : la pastille à gauche de la saisie, « /p bonjour », ou Tab dans une saisie vide.");
-        Note("Autotraduction : le bouton à droite de la saisie, ou le début d'un mot puis Tab.");
-        Note("Clic droit sur un message : répondre, copier, épingler. Sur un onglet : le détacher ou l'exporter.");
-        Note("Les messages privés se rangent par personne, une pastille par conversation.");
-        Note("La loupe cherche dans l'onglet affiché : de:Jean canal:CL date:hier.");
-    }
-
-    // L'activité est recalculée toutes les quelques secondes : elle parcourt tous les messages en mémoire.
-    private ChatActivity? activity;
-    private double activityAt = -10;
-
-    private ChatActivity Activity()
-    {
-        var now = ImGui.GetTime();
-        if (activity == null || now - activityAt > 5)
-        {
-            activity = ChatActivity.Compute(plugin.Messages.Lines, DateTime.Now);
-            activityAt = now;
-        }
-        return activity;
-    }
-
-    private void Today(ChatActivity data)
-    {
-        var unread = plugin.Feeds.Sum(f => f.Unread);
-        var unreadTabs = plugin.Feeds.Count(f => f.Unread > 0);
-        var conversations = plugin.Conversations.All;
-        var unreadTells = conversations.Sum(c => c.Unread);
-        var change = data.ChangeFromYesterday is { } percent ? $"{(percent >= 0 ? "+" : "-")}{MathF.Abs(percent):0} % par rapport à hier" : "aucun message hier";
-
-        Group("Aujourd'hui");
-        Info("Messages", data.Today.ToString(), $"Les messages des joueurs aujourd'hui : {change}.");
-        Info("Mentions", data.MentionsToday.ToString(), "Les messages d'aujourd'hui qui citent le personnage ou un mot surveillé.");
-        Command("Non lus", "Marque tous les onglets comme lus.", "Tout lu", () =>
-        {
-            foreach (var feed in plugin.Feeds) feed.MarkRead();
-        }, unread > 0, detail: unreadTabs > 0 ? $"{unread} dans {unreadTabs} onglet{(unreadTabs > 1 ? "s" : "")}" : "tout est lu");
-        Command("Conversations", "Marque les conversations privées comme lues.", "Tout lu", () =>
-        {
-            foreach (var conversation in conversations) plugin.Conversations.MarkRead(conversation.Key);
-        }, unreadTells > 0, detail: unreadTells > 0 ? $"{conversations.Count}, dont {unreadTells} non lu{(unreadTells > 1 ? "s" : "")}" : conversations.Count.ToString());
-    }
-
-    private static readonly string[] ShortDays = { "Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam" };
-
-    /// <summary>Les messages des joueurs sur sept jours, par tranche de deux heures : plus c'est clair, plus le chat a parlé.</summary>
-    private void Week(ChatActivity data)
-    {
-        Group("Activité de la semaine", "7 derniers jours");
-        var cellH = P(20f);
-        var gap = P(4f);
-        var pad = P(14f);
-        if (!Block(pad * 2f + ChatActivity.Days * (cellH + gap) + P(17f), out var min, out var width)) return;
-        using var font = Tip.Fonts.Push(true, P(15f));
-        var drawList = ImGui.GetWindowDrawList();
-        var left = min.X + Gutter + P(34f);
-        var cellW = MathF.Floor((min.X + width - P(17f) - left - gap * (ChatActivity.Slots - 1)) / ChatActivity.Slots);
-        for (var day = 0; day < ChatActivity.Days; day++)
-        {
-            var y = min.Y + pad + day * (cellH + gap);
-            TextAt(min.X + Gutter, y + cellH / 2f, ShortDays[(int)data.FirstDay.AddDays(day).DayOfWeek], day == ChatActivity.Days - 1 ? Tip.Mist : Tip.Graphite);
-            for (var slot = 0; slot < ChatActivity.Slots; slot++)
-            {
-                var at = new Vector2(left + slot * (cellW + gap), y);
-                var strength = data.Level(day, slot) switch { 0 => 0.05f, 1 => 0.22f, 2 => 0.42f, 3 => 0.68f, _ => 1f };
-                drawList.AddRectFilled(at, at + new Vector2(cellW, cellH), Col(Tip.Mist with { W = strength }));
-            }
-        }
-        for (var slot = 0; slot < ChatActivity.Slots; slot += 2)
-            TextAt(left + slot * (cellW + gap), min.Y + pad + ChatActivity.Days * (cellH + gap) + P(8f), $"{slot * ChatActivity.HoursPerSlot} h", Tip.Graphite);
     }
 
     // ------------------------------------------------------------------ Onglets
@@ -363,7 +279,6 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
         Toggle("Quand un message cite le personnage", "Joue le son choisi plus bas.", Cfg.SoundOnMention, D.SoundOnMention, v => Cfg.SoundOnMention = v);
         Slider("Son", "Les sons du jeu, de <se.1> à <se.16>. Le son se joue quand le curseur est relâché.", Cfg.AlertSound, D.AlertSound, 1f, 16f, 1f, "",
                v => Cfg.AlertSound = (int)MathF.Round(v), released: () => GameChat.PlayAlert(Cfg.AlertSound));
-        Command("Essayer le son", "Joue le son choisi.", "Écouter", () => GameChat.PlayAlert(Cfg.AlertSound));
 
         Group("Windows");
         Toggle("Clignoter dans la barre des tâches", "À la réception d'un message privé, quand le jeu est en arrière-plan.", Cfg.FlashOnTell, D.FlashOnTell, v => Cfg.FlashOnTell = v);
@@ -443,6 +358,20 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
 
     private void LookPage()
     {
+        var look = plugin.Look;
+        Group("Tous les plugins");
+        Toggle("Même apparence partout", "Un réglage changé ici change aussi dans DailyToDo, BigBrother, Pomme et BetterChat, s'ils sont installés.",
+               Cfg.SharedLook, look.Share);
+
+        Group("Fond");
+        Percent("Opacité", "À 0, le fond disparaît complètement.", Cfg.WindowOpacity, D.WindowOpacity, 0f, 100f, v => look.Current = look.Current with { Opacity = v });
+        Toggle("Contour du HUD", "Un fin liseré clair autour de la fenêtre.", Cfg.HudBorder, D.HudBorder, v => look.Current = look.Current with { Border = v });
+
+        Group("Texte");
+        Slider("Taille", "La hauteur des lignes suit la taille du texte.", Cfg.FontSize, D.FontSize, 10f, 36f, 1f, " px", v => look.Current = look.Current with { FontSize = v });
+        Toggle("Contour sombre", "Garde le texte lisible sur le décor quand le fond est transparent.", Cfg.TextOutline, D.TextOutline, v => look.Current = look.Current with { Outline = v });
+        Percent("Intensité du contour", "Plus la valeur est haute, plus le texte se détache du décor.", Cfg.OutlineStrength, D.OutlineStrength, 10f, 100f, v => look.Current = look.Current with { Strength = v }, Cfg.TextOutline);
+
         Group("Aperçu", "en direct");
         if (Drawing) Preview();
 
@@ -453,27 +382,8 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
         Toggle("Séparateurs", "Une ligne quand la date change.", Cfg.ShowSeparators, D.ShowSeparators, v => Cfg.ShowSeparators = v);
         Slider("Écart entre les messages", "Les messages d'un même joueur, à la suite, restent collés.", Cfg.MessageSpacing, D.MessageSpacing, 0f, 20f, 1f, " px", v => Cfg.MessageSpacing = (int)MathF.Round(v));
         Choice("Icône à côté du nom", NameIconHelp(Cfg.NameIcon), new[] { "Aucune", "Job", "Rôle", "Statut" }, (int)Cfg.NameIcon, (int)D.NameIcon, v => Cfg.NameIcon = (NameIconKind)v);
-        Slider("Taille de l'icône", "Par rapport à la hauteur du texte.", Cfg.JobIconHeight, D.JobIconHeight, 60f, 150f, 5f, " %", v => Cfg.JobIconHeight = v, Cfg.NameIcon != NameIconKind.None);
-
-        var look = plugin.Look;
-        Group("Tous les plugins");
-        Toggle("Même apparence partout", "L'opacité du fond, la taille et le contour du texte changent aussi dans DailyToDo, BigBrother et Pomme.",
-               Cfg.SharedLook, look.Share);
-
-        Group("Fond");
-        Percent("Opacité", "À 0, le fond du chat disparaît complètement.", Cfg.WindowOpacity, D.WindowOpacity, 0f, 100f, v => look.Current = look.Current with { Opacity = v });
-
-        Group("Texte");
-        Slider("Taille", "La taille du texte du chat.", Cfg.FontSize, D.FontSize, 10f, 36f, 1f, " px", v => look.Current = look.Current with { FontSize = v });
-        Toggle("Contour sombre", "Garde le texte lisible sur le décor, même sans fond.", Cfg.TextOutline, D.TextOutline, v => look.Current = look.Current with { Outline = v });
-        Percent("Intensité du contour", "Plus la valeur est haute, plus le texte se détache du décor.", Cfg.OutlineStrength, D.OutlineStrength, 10f, 100f, v => look.Current = look.Current with { Strength = v }, Cfg.TextOutline);
 
         Group("Couleurs");
-        Color("Texte secondaire", "L'heure des messages, les séparateurs de date et les compteurs (« x3 », messages épinglés).", Cfg.SecondaryColor, D.SecondaryColor, true, v =>
-        {
-            Cfg.SecondaryColor = v;
-            plugin.Colors.Invalidate();
-        });
         Toggle("Reprendre les couleurs du jeu", "Celles de Configuration des personnages > Chat. Une couleur choisie plus bas passe avant.", Cfg.UseGameColors, D.UseGameColors, v =>
         {
             Cfg.UseGameColors = v;
@@ -524,7 +434,7 @@ internal sealed class ConfigWindow(Plugin plugin) : SettingsPanel("BetterChat", 
         var chatMin = min + new Vector2(inset);
         var chatMax = max - new Vector2(inset);
         drawList.AddRectFilled(chatMin, chatMax, Col(ChatWindow.WindowBg with { W = Math.Clamp(Cfg.WindowOpacity, 0f, 1f) }));
-        drawList.AddRect(chatMin, chatMax, Col(Tip.Rule), 0f, ImDrawFlags.None, 1f);
+        if (Cfg.HudBorder) drawList.AddRect(chatMin, chatMax, Col(Tip.Rule), 0f, ImDrawFlags.None, 1f);
         ChatWindow.DrawMessagesPanelAt(previewList, previewFeed, chatMin + new Vector2(edge), chatMax - new Vector2(edge), Cfg.WindowOpacity);
         ImGui.SetCursorScreenPos(after);
     }

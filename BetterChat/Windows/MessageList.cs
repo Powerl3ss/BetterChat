@@ -196,8 +196,8 @@ public sealed class MessageList
         // Présentation moderne : l'heure a sa colonne à gauche, et tous les textes commencent au même endroit.
         timeColumn = Cfg.Style == ChatStyle.Modern && Cfg.ShowTimestamps ? MathF.Ceiling(Measure("00:00") + Tip.R(6f)) : 0f;
 
-        var key = HashCode.Combine(MathF.Round(textWidth), lineHeight, Cfg.Style, Cfg.ShowTimestamps, Cfg.ShowChannelTags, Cfg.SecondaryColor,
-                                   HashCode.Combine(Cfg.NameIcon, Cfg.JobIconHeight, Cfg.MessageSpacing), Cfg.ShowSeparators);
+        var key = HashCode.Combine(MathF.Round(textWidth), lineHeight, Cfg.Style, Cfg.ShowTimestamps, Cfg.ShowChannelTags,
+                                   HashCode.Combine(Cfg.NameIcon, Cfg.MessageSpacing), Cfg.ShowSeparators);
         var rebuild = !ReferenceEquals(stackFeed, feed) || stackRebuild != feed.RebuildCount || layoutKey != key;
 
         if (rebuild)
@@ -312,7 +312,7 @@ public sealed class MessageList
     {
         get
         {
-            var c = Cfg.SecondaryColor;
+            var c = Tip.Graphite;
             return ((uint)(c.X * 255f) << 24) | ((uint)(c.Y * 255f) << 16) | ((uint)(c.Z * 255f) << 8) | 0xFFu;
         }
     }
@@ -371,7 +371,7 @@ public sealed class MessageList
         var marks = separators[index];
         if (marks.Day is { } day)
         {
-            DrawSeparator(drawList, origin.X, top, ChatDates.Label(day, DateTime.Today), Cfg.SecondaryColor);
+            DrawSeparator(drawList, origin.X, top, ChatDates.Label(day, DateTime.Today), Tip.Graphite);
             top += SeparatorHeight;
         }
 
@@ -403,7 +403,7 @@ public sealed class MessageList
         if (timeColumn > 0f && (times[index] || hovered))
         {
             using (Tip.Fonts.Push(false, ImGui.GetFontSize()))
-                DrawOutlinedText(drawList, new Vector2(left, y), Cfg.SecondaryColor, line.TimeUtc.ToLocalTime().ToString("HH:mm"));
+                DrawOutlinedText(drawList, new Vector2(left, y), Tip.Graphite, line.TimeUtc.ToLocalTime().ToString("HH:mm"));
         }
 
         if (header)
@@ -456,7 +456,7 @@ public sealed class MessageList
         var last = layout.Text.Runs[^1];
         var text = $"x{count}";
         var x = MathF.Min(last.X + last.Width + Tip.R(6f), textWidth - timeColumn - Measure(text));
-        DrawOutlinedText(drawList, pos + new Vector2(x, last.Line * lineHeight), Cfg.SecondaryColor, text);
+        DrawOutlinedText(drawList, pos + new Vector2(x, last.Line * lineHeight), Tip.Graphite, text);
     }
 
     /// <summary>L'icône à côté du nom, selon le réglage : job, rôle ou statut. 0 : aucune.</summary>
@@ -483,7 +483,7 @@ public sealed class MessageList
     }
 
     // La case réservée à l'icône : les noms commencent au même endroit, quelle que soit la forme du dessin.
-    private float JobIconSize => MathF.Max(MathF.Round(lineHeight * Cfg.JobIconHeight / 100f), 1f);
+    private float JobIconSize => MathF.Max(MathF.Round(lineHeight), 1f);
 
     private float JobIconAdvance => JobIconSize + MathF.Round(Tip.R(4f));
 
@@ -710,7 +710,7 @@ public sealed class MessageList
         {
             var counter = $"{pinnedIndex + 1}/{pins.Count}";
             right -= Measure(counter);
-            DrawOutlinedText(drawList, new Vector2(right, textY), Cfg.SecondaryColor, counter);
+            DrawOutlinedText(drawList, new Vector2(right, textY), Tip.Graphite, counter);
             right -= Tip.R(8f);
         }
 

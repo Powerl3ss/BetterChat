@@ -11,7 +11,6 @@ internal readonly record struct Look(float Opacity, float FontSize, bool Outline
 /// <summary>
 /// « Même apparence partout » : DailyToDo, BigBrother, Pomme et BetterChat se préviennent quand l'apparence de l'un change. Chaque
 /// message porte sa date : le dernier réglage gagne, même si un plugin était désactivé au moment du changement.
-/// Le chat garde toujours son contour : il ne fait que transmettre ce réglage aux HUD.
 /// </summary>
 internal sealed class SharedLook : IDisposable
 {

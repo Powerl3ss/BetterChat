@@ -42,6 +42,9 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
     private const string CommandName = "/bchat";
+
+    // Messages relus dans le fichier à la connexion.
+    private const int HistoryLines = 2000;
     private const string LongCommandName = "/betterchat";
 
     // Les messages en attente partent sur le disque toutes les quelques secondes, sans bloquer le jeu.
@@ -149,13 +152,6 @@ public sealed class Plugin : IDalamudPlugin
             Configuration.Version = 2;
         }
 
-        // Une seule fois : les couleurs du thème Carbone. Le gris bleuté d'origine devient le gris du thème ; une couleur
-        // choisie par le joueur ne change pas.
-        if (Configuration.Theme < 1)
-        {
-            if (Vector4.Distance(Configuration.SecondaryColor, new Vector4(0.60f, 0.64f, 0.72f, 1f)) < 0.01f)
-                Configuration.SecondaryColor = BetterChat.Windows.Tip.Graphite;
-        }
         Look = new SharedLook(PluginInterface, Configuration, Configuration.Save);
 
         Game = new GameChat();
@@ -167,7 +163,6 @@ public sealed class Plugin : IDalamudPlugin
             Path.Combine(PluginInterface.GetPluginConfigDirectory(), "history"),
             (ex, what) => Log.Error(ex, what));
 
-        Messages.Capacity = Configuration.MemoryLines;
         spam.SetRules(Configuration.SpamWords);
         foreach (var (name, color) in Configuration.PlayerColors)
             playerColors[name] = color;
@@ -439,7 +434,7 @@ public sealed class Plugin : IDalamudPlugin
 
         if (Configuration.KeepHistory)
         {
-            pendingHistory = History.LoadInBackground(Configuration.HistoryLines);
+            pendingHistory = History.LoadInBackground(HistoryLines);
             pendingHistoryCharacter = character;
         }
         else

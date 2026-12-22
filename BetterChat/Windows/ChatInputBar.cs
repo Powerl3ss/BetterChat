@@ -386,7 +386,7 @@ public sealed class ChatInputBar
             // La catégorie, à droite, si elle tient.
             var titleW = Measure(entry.Title);
             if (entry.Title.Length > 0 && Tip.R(6f) + textW + Tip.R(16f) + titleW < width - Tip.R(6f))
-                DrawOutlinedText(drawList, new Vector2(min.X + width - Tip.R(6f) - titleW, textY), Cfg.SecondaryColor, entry.Title);
+                DrawOutlinedText(drawList, new Vector2(min.X + width - Tip.R(6f) - titleW, textY), Tip.Graphite, entry.Title);
         }
 
         if (picked != null)

@@ -48,7 +48,6 @@ public class Configuration : IPluginConfiguration
     public int MessageSpacing { get; set; } = 0; // pixels entre deux messages
     public bool ShowJobIcons { get; set; } = true; // ancien réglage, remplacé par NameIcon (version 2)
     public NameIconKind NameIcon { get; set; } = NameIconKind.Job;
-    public float JobIconHeight { get; set; } = 100f; // hauteur du dessin de l'icône, en % de la ligne de texte
     public Dictionary<string, Vector4> PlayerColors { get; set; } = new();
     public bool MarketPrices { get; set; } = false; // demande les prix à Universalis, un site extérieur
 
@@ -92,11 +91,6 @@ public class Configuration : IPluginConfiguration
 
     // --- Historique ---
     public bool KeepHistory { get; set; } = true;
-    public int HistoryLines { get; set; } = 2000;
-    public int MemoryLines { get; set; } = 8000;
-
-    // --- Couleurs ---
-    public Vector4 SecondaryColor { get; set; } = new(0.698f, 0.698f, 0.698f, 1.00f);
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
 }

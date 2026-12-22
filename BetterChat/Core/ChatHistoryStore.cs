@@ -68,6 +68,9 @@ public sealed class ChatHistoryStore
         }
     }
 
+    /// <summary>Le nombre de messages gardés quand le fichier est raccourci.</summary>
+    public int KeptLines { get; set; } = 5000;
+
     private List<ChatLine> ReadRecent(int maxLines)
     {
         var result = new List<ChatLine>();
@@ -92,8 +95,9 @@ public sealed class ChatHistoryStore
                     result.Add(line);
             }
 
-            if (raw.Length > maxLines * 2)
-                Rewrite(file, raw, first);
+            // Le fichier garde plus de messages que ceux relus : il n'est raccourci qu'une fois très long.
+            if (raw.Length > KeptLines * 2)
+                Rewrite(file, raw, raw.Length - KeptLines);
         }
         catch (Exception ex)
         {
