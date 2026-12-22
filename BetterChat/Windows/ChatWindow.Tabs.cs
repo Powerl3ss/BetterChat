@@ -163,7 +163,7 @@ public sealed partial class ChatWindow
         min = new Vector2(MathF.Round(min.X), MathF.Round(min.Y));
         var side = BadgeSide;
         var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(min, min + new Vector2(side), Col(Tip.Notice), Tip.PillRadius);
+        drawList.AddRectFilled(min, min + new Vector2(side), Col(Tip.Notice), Tip.CheckRadius);
         using (Tip.Fonts.Push(true, BadgeFontPx))
         {
             drawList.AddText(Tip.CenterText(min, min + new Vector2(side), text), Col(Tip.Carbon), text);

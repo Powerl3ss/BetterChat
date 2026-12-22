@@ -71,6 +71,10 @@ Si Entrée n'ouvre plus la saisie, clique dans la zone de saisie : elle fonction
 
 - Le texte en italique du jeu est seulement un peu atténué.
 
+## Thèmes
+
+Réglages → **Apparence** → **Thème** : **Carbone** (sombre, angles droits, ambre) ou **Observatoire** (presque noir, coins arrondis, vert et violet). **Appliquer à** choisit si le thème vaut pour tous les plugins Powerl3ss ou pour celui-ci seulement. Les tailles restent les mêmes.
+
 ## Structure
 
 ```
