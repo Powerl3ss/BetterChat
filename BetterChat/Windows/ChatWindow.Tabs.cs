@@ -264,14 +264,22 @@ public sealed partial class ChatWindow
             // Le haut des chiffres un peu au-dessus du haut des majuscules du nom, comme un exposant.
             var digits = Tip.GlyphInk('0', ImGui.GetFontSize());
             var ink = MessageList.TextInkBounds(text);
-            var width = MathF.Ceiling(ink.Right - ink.Left) + BadgePad * 2f;
-            // Onglet resserré : l'étiquette reste dans la case, quitte à toucher la fin du nom.
-            var left = MathF.Min(MathF.Round(nameRight + BadgeSpace), MathF.Round(tabRight) - width);
+            var padX = BadgePad;
+            var space = BadgeSpace;
+            var inkWidth = MathF.Ceiling(ink.Right - ink.Left);
+            // Onglet resserré : l'étiquette se tasse pour tenir entre la fin du nom et le bord de la case.
+            if (nameRight + space + inkWidth + padX * 2f > tabRight)
+            {
+                padX = 1f;
+                space = 1f;
+            }
+            var width = inkWidth + padX * 2f;
+            var left = MathF.Min(MathF.Round(nameRight + space), MathF.Round(tabRight) - width);
             var min = new Vector2(left, MathF.Round(capTop - Tip.U(4f)) - BadgePad);
             var max = new Vector2(min.X + width,
                                   min.Y + MathF.Round(digits.Max.Y - digits.Min.Y) + BadgePad * 2f);
             drawList.AddRectFilled(min, max, Col(Tip.Amber));
-            drawList.AddText(new Vector2(MathF.Round(min.X + BadgePad - ink.Left), MathF.Round(min.Y + BadgePad - digits.Min.Y)), Col(Tip.Carbon), text);
+            drawList.AddText(new Vector2(MathF.Round(min.X + padX - ink.Left), MathF.Round(min.Y + BadgePad - digits.Min.Y)), Col(Tip.Carbon), text);
         }
     }
 
