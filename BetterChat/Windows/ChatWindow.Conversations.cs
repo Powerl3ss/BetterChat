@@ -63,7 +63,7 @@ public sealed partial class ChatWindow
         var padX = 9f * S;
         var badge = conversation is { Unread: > 0 } ? (conversation.Unread > 9 ? "9+" : conversation.Unread.ToString()) : null;
         var labelW = Measure(label);
-        var width = MathF.Ceiling(labelW + padX * 2f + (badge != null ? 6f * S + BadgeWidth(badge) : 0f));
+        var width = MathF.Ceiling(labelW + padX * 2f + (badge != null ? 6f * S + BadgeSide : 0f));
         if (x + width > limit)
         {
             x = limit;
@@ -91,7 +91,7 @@ public sealed partial class ChatWindow
         else
             DrawOutlinedText(drawList, new Vector2(min.X + padX, textY), TextMain, label);
         if (badge != null)
-            DrawBadge(badge, min.X + padX + labelW + 6f * S, textY);
+            DrawBadge(badge, new Vector2(min.X + padX + labelW + 6f * S, textY + Tip.CapMiddle() - BadgeSide / 2f));
 
         if (conversation != null && hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
         {
