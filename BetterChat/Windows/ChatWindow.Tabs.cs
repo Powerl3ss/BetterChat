@@ -179,6 +179,9 @@ public sealed partial class ChatWindow
     {
         var (left, right) = Tip.TextInk(text);
         var exact = (min.X + max.X - left - right) / 2f;
+        // Le « 1 » se centre sur sa barre : son crochet, à gauche, ne pèse presque rien et le ferait paraître trop à droite.
+        if (text == "1")
+            exact -= ImGui.GetFontSize() * 0.06f;
         var whole = MathF.Floor(exact);
         var first = drawList.VtxBuffer.Size;
         drawList.AddText(new Vector2(whole, Tip.CenterText(min, max, text).Y), color, text);
