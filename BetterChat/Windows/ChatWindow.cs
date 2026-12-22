@@ -316,21 +316,25 @@ public sealed partial class ChatWindow : Window, IDisposable
     /// Une rangée de cases carrées collées au bord droit, de droite à gauche, séparées par des filets verticaux :
     /// exactement l'en-tête des HUD des autres plugins. Renvoie le bord gauche de la rangée.
     /// </summary>
-    internal float HeaderCells(float width, float top, params (string Id, FontAwesomeIcon Icon, bool Active, Action Click)[] cells)
+    internal float HeaderCells(float width, float top, params (string Id, FontAwesomeIcon Icon, bool Active, Action Click)[] cells) =>
+        HeaderCells(width, top, CellHeight, cells);
+
+    /// <summary>La même rangée avec des cases plus étroites que hautes, quand la fenêtre est petite.</summary>
+    private float HeaderCells(float width, float top, float cellWidth, (string Id, FontAwesomeIcon Icon, bool Active, Action Click)[] cells)
     {
         var cell = CellHeight;
         var drawList = ImGui.GetWindowDrawList();
         var origin = ImGui.GetWindowPos();
-        var x = width - Frame - cell;
+        var x = width - Frame - cellWidth;
         foreach (var (id, icon, active, click) in cells)
         {
             ImGui.SetCursorPos(new Vector2(x, top));
-            if (IconButton(id, icon, cell, active))
+            if (IconButton(id, icon, cell, active, cellWidth))
                 click();
             drawList.AddRectFilled(origin + new Vector2(x - 1f, top), origin + new Vector2(x, top + cell), Col(Tip.Rule));
-            x -= cell + 1f;
+            x -= cellWidth + 1f;
         }
-        return x + cell;
+        return x + cellWidth;
     }
 
     /// <summary>Un filet horizontal sur toute la largeur de la fenêtre.</summary>
@@ -340,21 +344,22 @@ public sealed partial class ChatWindow : Window, IDisposable
         ImGui.GetWindowDrawList().AddRectFilled(origin + new Vector2(0f, y), origin + new Vector2(width, y + 1f), Col(Tip.Rule));
     }
 
-    internal bool IconButton(string id, FontAwesomeIcon icon, float size, bool active = false)
+    internal bool IconButton(string id, FontAwesomeIcon icon, float size, bool active = false, float width = 0f)
     {
         var min = ImGui.GetCursorScreenPos();
-        var clicked = ImGui.InvisibleButton(id, new Vector2(size, size));
+        var box = new Vector2(width > 0f ? width : size, size);
+        var clicked = ImGui.InvisibleButton(id, box);
         var hovered = ImGui.IsItemHovered();
         var drawList = ImGui.GetWindowDrawList();
 
         var isCross = icon == FontAwesomeIcon.Times;
-        var center = new Vector2(MathF.Round(min.X + size / 2f), MathF.Round(min.Y + size / 2f));
+        var center = new Vector2(MathF.Round(min.X + box.X / 2f), MathF.Round(min.Y + box.Y / 2f));
 
         // Une case : le fond remplit exactement le bouton. Actif, il s'inverse (fond clair, icône sombre).
         if (active)
-            drawList.AddRectFilled(min, min + new Vector2(size, size), Col(Tip.Mist));
+            drawList.AddRectFilled(min, min + box, Col(Tip.Mist));
         else if (hovered)
-            drawList.AddRectFilled(min, min + new Vector2(size, size), Col(HoverOverlay));
+            drawList.AddRectFilled(min, min + box, Col(HoverOverlay));
 
         // Hors survol, un gris plus clair quand le contraste est activé : il se détache mieux du décor.
         var idle = Cfg.TextOutline ? Vector4.Lerp(TextDim, TextMain, 0.6f) : TextDim;
@@ -362,7 +367,7 @@ public sealed partial class ChatWindow : Window, IDisposable
         if (isCross)
             DrawCloseCross(drawList, center, color);
         else
-            ConfigWindow.DrawIconCentered(icon, min, min + new Vector2(size, size), color, IconScale);
+            ConfigWindow.DrawIconCentered(icon, min, min + box, color, IconScale);
 
         return clicked;
     }

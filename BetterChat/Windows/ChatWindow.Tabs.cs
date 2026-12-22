@@ -10,8 +10,6 @@ namespace BetterChat.Windows;
 /// <summary>La barre d'onglets et la barre de recherche.</summary>
 public sealed partial class ChatWindow
 {
-    private const float TabPadding = EdgeMargin;
-    private const float BadgeGap = 6f;
     private const float BadgeDotSize = 6f;
     private const float BadgeDotGap = 3f;
 
@@ -25,41 +23,55 @@ public sealed partial class ChatWindow
     {
         var cell = CellHeight;
 
+        // Un onglet détaché a sa propre fenêtre : il n'a plus sa place dans la barre.
+        var count = plugin.Feeds.Count;
+        var names = 0f;
+        var shown = 0;
+        for (var i = 0; i < count; i++)
+        {
+            if (plugin.Feeds[i].Settings.Detached) continue;
+            names += MathF.Ceiling(ImGui.CalcTextSize(plugin.Feeds[i].Settings.Name).X);
+            shown++;
+        }
+
+        var fit = FitHeader(size.X, cell, names, shown);
+
         // Cases de droite, de droite à gauche : réglages, masquer, verrou, recherche.
-        var available = HeaderCells(size.X, Frame,
+        var available = HeaderCells(size.X, Frame, fit.CellWidth, new (string, FontAwesomeIcon, bool, Action)[]
+        {
             ("##settings", FontAwesomeIcon.Cog, false, plugin.ToggleConfigUi),
             ("##hide", FontAwesomeIcon.EyeSlash, false, () => plugin.ChatCollapsed = true),
             ("##pin", FontAwesomeIcon.Thumbtack, Cfg.Locked, () => { Cfg.Locked = !Cfg.Locked; Cfg.Save(); }),
-            ("##search", FontAwesomeIcon.Search, search.IsOpen, search.Toggle));
-
-        // Si les onglets ne tiennent pas, ils partagent la place et leur nom est coupé.
-        var count = plugin.Feeds.Count;
-        var widths = new float[count];
-        var total = 0f;
-        for (var i = 0; i < count; i++)
-        {
-            // Un onglet détaché a sa propre fenêtre : il n'a plus sa place dans la barre.
-            widths[i] = plugin.Feeds[i].Settings.Detached ? 0f : TabWidth(plugin.Feeds[i]) + 1f;
-            total += widths[i];
-        }
+            ("##search", FontAwesomeIcon.Search, search.IsOpen, search.Toggle),
+        });
 
         var x = Frame;
-        var room = MathF.Max(available - x, 10f);
-        var shrink = total > room ? room / total : 1f;
         var activeIndex = Math.Clamp(Cfg.ActiveTab, 0, count - 1);
         var origin = ImGui.GetWindowPos();
         var drawList = ImGui.GetWindowDrawList();
 
-        for (var i = 0; i < count; i++)
+        using (fit.FontPx < ImGui.GetFontSize() ? Tip.Fonts.Push(true, fit.FontPx) : null)
         {
-            if (plugin.Feeds[i].Settings.Detached)
-                continue;
+            var total = 0f;
+            for (var i = 0; i < count; i++)
+                if (!plugin.Feeds[i].Settings.Detached)
+                    total += TabWidth(plugin.Feeds[i], fit.Padding) + 1f;
 
-            var width = MathF.Floor(widths[i] * shrink) - 1f;
-            DrawTab(i, new Vector2(x, Frame), new Vector2(width, cell), i == activeIndex);
-            // Filet vertical à droite de chaque onglet.
-            drawList.AddRectFilled(origin + new Vector2(x + width, Frame), origin + new Vector2(x + width + 1f, Frame + cell), Col(Tip.Rule));
-            x += width + 1f;
+            // Dernier recours, fenêtre minuscule : les onglets se partagent la place et les noms finissent par « … ».
+            var room = MathF.Max(available - x, 10f);
+            var shrink = total > room ? room / total : 1f;
+
+            for (var i = 0; i < count; i++)
+            {
+                if (plugin.Feeds[i].Settings.Detached)
+                    continue;
+
+                var width = MathF.Max(4f, MathF.Floor((TabWidth(plugin.Feeds[i], fit.Padding) + 1f) * shrink) - 1f);
+                DrawTab(i, new Vector2(x, Frame), new Vector2(width, cell), i == activeIndex, fit.Padding * shrink);
+                // Filet vertical à droite de chaque onglet.
+                drawList.AddRectFilled(origin + new Vector2(x + width, Frame), origin + new Vector2(x + width + 1f, Frame + cell), Col(Tip.Rule));
+                x += width + 1f;
+            }
         }
 
         // Filet sous tout l'en-tête.
@@ -69,11 +81,44 @@ public sealed partial class ChatWindow
     }
 
     /// <summary>
-    /// Largeur d'un onglet : son nom, plus la place de la plus grande pastille (« 9+ »), réservée d'avance. Un message
-    /// non lu n'élargit donc jamais l'onglet : ni lui ni ses voisins ne bougent quand une pastille apparaît.
+    /// Adapte l'en-tête à la largeur de la fenêtre pour que les noms d'onglets restent entiers. Quand la place manque :
+    /// les marges des onglets se resserrent, puis les cases des boutons, puis encore les marges, et enfin le texte.
+    /// Rien de tout ça ne dépend des messages non lus : une notification ne déplace jamais les onglets.
     /// </summary>
-    private float TabWidth(ChatFeed feed) =>
-        ImGui.CalcTextSize(feed.Settings.Name).X + TabRightPadding * 2f;
+    private static (float Padding, float CellWidth, float FontPx) FitHeader(float width, float cell, float names, int tabs)
+    {
+        const int buttons = 4;
+        var font = ImGui.GetFontSize();
+        if (tabs == 0)
+            return (0f, cell, font);
+
+        var full = BadgeRoom("9+");
+        var comfort = MathF.Min(full, BadgeRoom("9"));
+        var tight = Tip.U(5f);
+
+        float Room(float cellWidth) => width - Frame * 2f - buttons * (cellWidth + 1f);
+        float PaddingFor(float cellWidth) => MathF.Floor((Room(cellWidth) - names - tabs) / (2f * tabs));
+
+        var padding = PaddingFor(cell);
+        if (padding >= comfort)
+            return (MathF.Min(padding, full), cell, font);
+
+        // Deux pixels à la fois : l'icône reste au centre exact de sa case.
+        var cellWidth = cell;
+        while (cellWidth - 2f >= cell * 0.7f && PaddingFor(cellWidth) < comfort)
+            cellWidth -= 2f;
+
+        padding = PaddingFor(cellWidth);
+        if (padding >= tight)
+            return (MathF.Min(padding, comfort), cellWidth, font);
+
+        var scale = (Room(cellWidth) - tabs * (tight * 2f + 1f)) / MathF.Max(names, 1f);
+        return (tight, cellWidth, MathF.Floor(font * Math.Clamp(scale, 0.75f, 1f)));
+    }
+
+    /// <summary>Largeur d'un onglet : son nom, avec la même marge à gauche et à droite.</summary>
+    private static float TabWidth(ChatFeed feed, float padding) =>
+        MathF.Ceiling(ImGui.CalcTextSize(feed.Settings.Name).X) + padding * 2f;
 
     /// <summary>Espace entre le nom de l'onglet et le nombre de non-lus.</summary>
     private static float BadgeSpace => MathF.Round(Tip.U(3f));
@@ -84,19 +129,11 @@ public sealed partial class ChatWindow
     /// <summary>Taille du petit chiffre des messages non lus, en exposant dans le coin de l'onglet.</summary>
     private static float BadgeFontPx => MathF.Round(ImGui.GetFontSize() * 0.72f);
 
-    /// <summary>
-    /// Marge de chaque côté des onglets (la même à gauche et à droite, pour un nom centré) : la marge normale, juste assez élargie pour loger « 9+ » en petit dans le coin
-    /// haut droit. Ainsi un message non lu ne change ni la largeur d'un onglet ni la place de ses voisins.
-    /// </summary>
-    private static float TabRightPadding
+    /// <summary>La place que prend l'étiquette d'un nombre à droite du nom, écart compris.</summary>
+    private static float BadgeRoom(string text)
     {
-        get
-        {
-            float width;
-            using (Tip.Fonts.Push(true, BadgeFontPx))
-                width = ImGui.CalcTextSize("9+").X;
-            return MathF.Round(MathF.Max(TabPadding * 0.75f * S, width + BadgeSpace + BadgePad * 2f + 1f));
-        }
+        using (Tip.Fonts.Push(true, BadgeFontPx))
+            return MathF.Round(ImGui.CalcTextSize(text).X + BadgeSpace + BadgePad * 2f + 1f);
     }
 
     /// <summary>Le nombre de messages non lus. Une mention ou un message privé passe devant : il s'affiche en rouge.</summary>
@@ -169,7 +206,7 @@ public sealed partial class ChatWindow
             drawList.AddText(new Vector2(originX + layout.PenX[i], originY), Col(Tip.Carbon), text[i].ToString());
     }
 
-    private void DrawTab(int index, Vector2 pos, Vector2 size, bool active)
+    private void DrawTab(int index, Vector2 pos, Vector2 size, bool active, float padding)
     {
         var feed = plugin.Feeds[index];
         var drawList = ImGui.GetWindowDrawList();
@@ -195,25 +232,23 @@ public sealed partial class ChatWindow
 
         var badge = BadgeText(feed);
         var textY = MathF.Floor(min.Y + (size.Y - ImGui.GetTextLineHeight()) / 2f);
-        // Le nom au centre de la case, avec la même marge à gauche et à droite ; le chiffre se loge dans le coin.
-        var textX = MathF.Round(min.X + (size.X - ImGui.CalcTextSize(feed.Settings.Name).X) / 2f);
-        var textEnd = max.X - TabRightPadding;
+        // Le nom au centre de la case, avec la même marge à gauche et à droite ; le chiffre se loge dans celle de droite.
+        var name = MessageList.Fit(feed.Settings.Name, MathF.Max(size.X - padding * 2f + 1f, 4f));
+        var textX = MathF.Round(min.X + (size.X - ImGui.CalcTextSize(name).X) / 2f);
 
-        // Un peu plus large que le texte, pour ne pas couper son contour.
-        var outlineRoom = 2f * S;
-        drawList.PushClipRect(new Vector2(textX - outlineRoom, min.Y), new Vector2(textEnd + outlineRoom, max.Y), true);
+        drawList.PushClipRect(min, max, true);
         if (active)
-            drawList.AddText(new Vector2(textX, textY), Col(Tip.Carbon), feed.Settings.Name);
+            drawList.AddText(new Vector2(textX, textY), Col(Tip.Carbon), name);
         else
-            DrawOutlinedText(drawList, new Vector2(textX, textY), hovered ? TextMain : TextDim, feed.Settings.Name);
+            DrawOutlinedText(drawList, new Vector2(textX, textY), hovered ? TextMain : TextDim, name);
         drawList.PopClipRect();
 
         if (badge != null)
         {
             // Collé au nom, en exposant : « Général² ». Juste après la dernière lettre, en haut des majuscules.
-            var nameRight = textX + MessageList.TextInkBounds(feed.Settings.Name).Right;
+            var nameRight = textX + MessageList.TextInkBounds(name).Right;
             var capTop = textY + Tip.GlyphInk('E', ImGui.GetFontSize()).Min.Y;
-            DrawSuperscriptBadge(badge, nameRight, capTop);
+            DrawSuperscriptBadge(badge, nameRight, capTop, max.X);
         }
     }
 
@@ -221,7 +256,7 @@ public sealed partial class ChatWindow
     /// Le nombre de messages non lus, en petit et en exposant juste après le nom de l'onglet, dans sa marge droite :
     /// en sombre sur une étiquette ambre pleine, comme le bouton « nouveau message ».
     /// </summary>
-    private void DrawSuperscriptBadge(string text, float nameRight, float capTop)
+    private void DrawSuperscriptBadge(string text, float nameRight, float capTop, float tabRight)
     {
         var drawList = ImGui.GetWindowDrawList();
         using (Tip.Fonts.Push(true, BadgeFontPx))
@@ -229,8 +264,11 @@ public sealed partial class ChatWindow
             // Le haut des chiffres un peu au-dessus du haut des majuscules du nom, comme un exposant.
             var digits = Tip.GlyphInk('0', ImGui.GetFontSize());
             var ink = MessageList.TextInkBounds(text);
-            var min = new Vector2(MathF.Round(nameRight + BadgeSpace), MathF.Round(capTop - Tip.U(4f)) - BadgePad);
-            var max = new Vector2(min.X + MathF.Ceiling(ink.Right - ink.Left) + BadgePad * 2f,
+            var width = MathF.Ceiling(ink.Right - ink.Left) + BadgePad * 2f;
+            // Onglet resserré : l'étiquette reste dans la case, quitte à toucher la fin du nom.
+            var left = MathF.Min(MathF.Round(nameRight + BadgeSpace), MathF.Round(tabRight) - width);
+            var min = new Vector2(left, MathF.Round(capTop - Tip.U(4f)) - BadgePad);
+            var max = new Vector2(min.X + width,
                                   min.Y + MathF.Round(digits.Max.Y - digits.Min.Y) + BadgePad * 2f);
             drawList.AddRectFilled(min, max, Col(Tip.Amber));
             drawList.AddText(new Vector2(MathF.Round(min.X + BadgePad - ink.Left), MathF.Round(min.Y + BadgePad - digits.Min.Y)), Col(Tip.Carbon), text);

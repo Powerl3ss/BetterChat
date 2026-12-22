@@ -765,7 +765,7 @@ public sealed class MessageList
     }
 
     /// <summary>Le texte coupé avec « ... » pour tenir dans la largeur.</summary>
-    private static string Fit(string text, float width)
+    internal static string Fit(string text, float width)
     {
         if (ImGui.CalcTextSize(text).X <= width)
             return text;
