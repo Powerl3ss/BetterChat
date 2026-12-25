@@ -207,7 +207,7 @@ public static class Tip
 
     /// <summary>
     /// Inter, embarquée dans le plugin : normale (400) pour tout. La fine (300) disparaissait sur le décor en petite taille :
-    /// le secondaire se distingue par le gris, plus par la graisse. Les caractères absents (japonais, symboles du jeu)
+    /// le secondaire se distingue par le gris, plus par la graisse. Latin, grec et cyrillique. Les caractères absents (japonais, symboles du jeu)
     /// viennent de la police du jeu, fusionnée derrière.
     /// </summary>
     public static class Fonts
@@ -218,7 +218,7 @@ public static class Tip
 
         private static readonly ushort[] Ranges =
         {
-            0x0020, 0x017F, 0x2010, 0x2027, 0x2030, 0x203A, 0x20AC, 0x20AC, 0x2122, 0x2122,
+            0x0020, 0x017F, 0x0370, 0x052F, 0x2010, 0x2027, 0x2030, 0x203A, 0x20AC, 0x20AC, 0x2122, 0x2122,
             0x2190, 0x2193, 0x2212, 0x2212, 0,
         };
 
