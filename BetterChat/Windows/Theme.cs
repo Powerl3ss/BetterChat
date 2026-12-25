@@ -52,9 +52,6 @@ internal sealed record Theme(string Name)
     /// est à angles droits et séparé par des filets.
     /// </summary>
     internal bool Soft { get; init; }
-
-    /// <summary>Les titres (nom du plugin, infobulles, menus) sont en PT Serif.</summary>
-    internal bool SerifTitles { get; init; }
 }
 
 /// <summary>Les thèmes disponibles, et celui de ce plugin.</summary>
@@ -78,7 +75,6 @@ internal static class Themes
             HoverAlpha = 0.09f,
             BandAlpha = 0f,
             Soft = true,
-            SerifTitles = true,
         },
     };
 

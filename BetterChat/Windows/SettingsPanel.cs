@@ -516,7 +516,7 @@ internal abstract class SettingsPanel : Window, IDisposable
 
         // Les onglets se resserrent quand la fenêtre est étroite, pour que tous les noms restent entiers.
         float nameW;
-        using (Tip.Fonts.PushTitle(P(17f)))
+        using (Tip.Fonts.Push(true, P(17f)))
             nameW = ImGui.CalcTextSize(self).X;
         var badges = new float[Tabs.Count];
         var text = nameW;
@@ -527,7 +527,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         }
         var pad = Math.Clamp(MathF.Floor((room - text - Tabs.Count - 1f) / (2f * (Tabs.Count + 1))), P(5f), P(17f));
 
-        using (Tip.Fonts.PushTitle(P(17f)))
+        using (Tip.Fonts.Push(true, P(17f)))
             TextAt(min.X + pad, middle, self, Tip.Mist);
         x = min.X + nameW + pad * 2f;
         Fill(new Vector2(MathF.Round(x), min.Y), new Vector2(MathF.Round(x) + 1f, min.Y + h), Tip.CellRule);

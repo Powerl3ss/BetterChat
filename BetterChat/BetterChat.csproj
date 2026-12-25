@@ -17,7 +17,6 @@
     <!-- Inter (licence SIL OFL, voir fonts/OFL.txt), réduite à l'alphabet latin. -->
     <EmbeddedResource Include="fonts\Inter-Light.ttf" LogicalName="Inter-Light.ttf" />
     <EmbeddedResource Include="fonts\Inter-Regular.ttf" LogicalName="Inter-Regular.ttf" />
-    <EmbeddedResource Include="fonts\PTSerif-Regular.ttf" LogicalName="PTSerif-Regular.ttf" />
   </ItemGroup>
 
   <ItemGroup>

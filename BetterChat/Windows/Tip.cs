@@ -209,12 +209,11 @@ public static class Tip
     public static class Fonts
     {
         private static IFontAtlas? atlas;
-        private enum Face { Light, Regular, Serif }
+        private enum Face { Light, Regular }
 
         private static readonly Dictionary<(Face Face, int Px), IFontHandle> Handles = new();
         private static byte[]? light;
         private static byte[]? regular;
-        private static byte[]? serif;
 
         private static readonly ushort[] Ranges =
         {
@@ -232,7 +231,6 @@ public static class Tip
             atlas = fontAtlas;
             light = Load("Inter-Light.ttf");
             regular = Load("Inter-Regular.ttf");
-            serif = Load("PTSerif-Regular.ttf");
         }
 
         private static byte[]? Load(string name)
@@ -253,7 +251,7 @@ public static class Tip
             var size = (int)MathF.Round(Math.Clamp(px, 8f, 64f));
             if (!Handles.TryGetValue((face, size), out var handle))
             {
-                var data = face switch { Face.Serif => serif, Face.Regular => regular, _ => light };
+                var data = face == Face.Regular ? regular : light;
                 handle = atlas.NewDelegateFontHandle(e => e.OnPreBuild(tk =>
                 {
                     if (data == null)
@@ -268,7 +266,7 @@ public static class Tip
                         PixelSnapH = true,
                         OversampleH = 2,
                         OversampleV = 1,
-                    }, face switch { Face.Serif => "PT Serif", Face.Regular => "Inter Regular", _ => "Inter Light" });
+                    }, face == Face.Regular ? "Inter Regular" : "Inter Light");
                     // Seulement ce qu'Inter n'a pas : japonais, pleine chasse et symboles du jeu.
                     tk.AddGameGlyphs(new GameFontStyle(GameFontFamily.Axis, size), GameRanges, font);
                     tk.Font = font;
@@ -277,13 +275,6 @@ public static class Tip
             }
             return handle.Available ? handle : null;
         }
-
-        /// <summary>La police des titres du thème : Inter normale, ou PT Serif.</summary>
-        internal static IDisposable? PushTitle(float px) =>
-            Themes.Current.SerifTitles ? Get(Face.Serif, px * SerifScale)?.Push() : Get(Face.Regular, px)?.Push();
-
-        // À la même taille, PT Serif paraît plus petite qu'Inter : ses majuscules reprennent la même hauteur.
-        private const float SerifScale = 1.14f;
 
         /// <summary>Pousse la police, ou ne fait rien si elle n'est pas encore prête.</summary>
         public static IDisposable? Push(bool isRegular, float px) => Get(isRegular, px)?.Push();
@@ -482,25 +473,10 @@ public static class Tip
         rows = 0;
     }
 
-    // Le titre occupe une ligne de la taille du texte, quelle que soit sa police : l'infobulle ne grandit pas.
     private static void TitleText(string text)
     {
-        if (!Themes.Current.SerifTitles)
-        {
-            using (Fonts.Push(true, ImGui.GetFontSize()))
-                ImGui.TextUnformatted(text);
-            return;
-        }
-        var pos = ImGui.GetCursorScreenPos();
-        var lineH = ImGui.GetTextLineHeight();
-        var middle = CapMiddle();
-        float width;
-        using (Fonts.PushTitle(ImGui.GetFontSize()))
-        {
-            width = ImGui.CalcTextSize(text).X;
-            ImGui.GetWindowDrawList().AddText(new Vector2(pos.X, MathF.Round(pos.Y + middle - CapMiddle())), ImGui.GetColorU32(Mist), text);
-        }
-        ImGui.Dummy(new Vector2(width, lineH));
+        using (Fonts.Push(true, ImGui.GetFontSize()))
+            ImGui.TextUnformatted(text);
     }
 
     /// <summary>Texte secondaire, en gris, sur sa propre ligne.</summary>
@@ -801,9 +777,9 @@ public static class Tip
         var min = ImGui.GetCursorScreenPos();
         ImGui.Dummy(new Vector2(MenuWidth, rowH));
         var lineH = ImGui.GetTextLineHeight();
-        // Les majuscules du titre restent à la hauteur de celles du texte, quelle que soit sa police.
+        // Les majuscules du titre restent à la hauteur de celles du texte.
         var capMiddle = CapMiddle();
-        using (Fonts.PushTitle(ImGui.GetFontSize()))
+        using (Fonts.Push(true, ImGui.GetFontSize()))
         {
             ImGui.GetWindowDrawList().AddText(new Vector2(MathF.Round(min.X + MenuEdge), MathF.Round(min.Y + (rowH - lineH) / 2f + capMiddle - CapMiddle())),
                                               ImGui.GetColorU32(Mist), text);
