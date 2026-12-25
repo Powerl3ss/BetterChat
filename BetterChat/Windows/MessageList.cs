@@ -579,8 +579,8 @@ public sealed class MessageList
             var pillMin = new Vector2(x, pos.Y + Tip.R(1f));
             var pillMax = new Vector2(x + tagW + Tip.R(10f), pos.Y + lineHeight - Tip.R(1f));
             // Comme avant : un fond très léger de la couleur du canal, avec un filet de la même couleur.
-            drawList.AddRectFilled(pillMin, pillMax, Col(channel with { W = 0.14f }), Tip.PillRadius);
-            drawList.AddRect(pillMin, pillMax, Col(channel with { W = 0.45f }), Tip.PillRadius, ImDrawFlags.None, 1f);
+            drawList.AddRectFilled(pillMin, pillMax, Col(channel with { W = 0.14f }), Tip.TagRadius);
+            drawList.AddRect(pillMin, pillMax, Col(channel with { W = 0.45f }), Tip.TagRadius, ImDrawFlags.None, 1f);
             DrawOutlinedText(drawList, new Vector2(x + Tip.R(5f), pos.Y), channel, tag);
         }
     }

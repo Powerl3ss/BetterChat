@@ -65,9 +65,11 @@ internal static class Themes
             Carbon = new(0.020f, 0.024f, 0.027f, 1f),
             Mist = new(1f, 1f, 1f, 1f),
             Graphite = new(0.702f, 0.702f, 0.702f, 1f),
-            Notice = new(0.247f, 0.796f, 0.498f, 1f),
+            // Un seul accent, le violet : il remplace aussi l'ambre des alertes et le vert de ce qui est fait.
+            Amber = new(0.600f, 0.518f, 0.847f, 1f),
+            Notice = new(0.600f, 0.518f, 0.847f, 1f),
             Mark = new(0.600f, 0.518f, 0.847f, 1f),
-            Done = new(0.247f, 0.796f, 0.498f, 1f),
+            Done = new(0.600f, 0.518f, 0.847f, 1f),
             Gauge = new(0.600f, 0.518f, 0.847f, 1f),
             News = new(1f, 1f, 1f, 1f),
             Field = new(0.502f, 0.502f, 0.502f, 1f),

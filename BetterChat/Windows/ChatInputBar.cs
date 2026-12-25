@@ -546,7 +546,7 @@ public sealed class ChatInputBar
 
         if (tells.Count > 0)
         {
-            MenuHeader("messages privés récents", rowW);
+            MenuHeader("Messages privés récents", rowW);
             var tellColor = plugin.Colors.Of(ChatKind.TellOutgoing);
             for (var i = 0; i < tells.Count; i++)
             {

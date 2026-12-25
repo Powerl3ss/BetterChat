@@ -191,12 +191,12 @@ internal abstract class SettingsPanel : Window, IDisposable
 
     protected static uint Col(Vector4 color) => ImGui.GetColorU32(color);
 
-    private static float H => P(34f);
+    private static float H => P(36f);
 
     // Les tailles de police sont celles d'ImGui, qui comptent toute la hauteur de ligne : 17 ici vaut 14 sur la maquette.
 
     /// <summary>Marge du texte des lignes : la place du carré ambre.</summary>
-    protected static float Gutter => P(34f);
+    protected static float Gutter => P(36f);
 
     protected static string Fit(string text, float width)
     {
@@ -316,8 +316,8 @@ internal abstract class SettingsPanel : Window, IDisposable
         // Le contour de la fenêtre occupe un pixel : tout commence juste à l'intérieur.
         var min = ImGui.GetWindowPos() + Vector2.One;
         var max = ImGui.GetWindowPos() + ImGui.GetWindowSize() - Vector2.One;
-        var rail = P(51f);
-        var foot = P(51f);
+        var rail = P(52f);
+        var foot = P(52f);
 
         DrawRail(min, new Vector2(min.X + rail, max.Y));
         var left = min.X + rail + 1f;
@@ -560,10 +560,10 @@ internal abstract class SettingsPanel : Window, IDisposable
     private static void Badge(Vector2 leftMiddle, int count)
     {
         using var font = Tip.Fonts.Push(true, P(13f));
-        var half = MathF.Round(P(15f) / 2f);
+        var half = P(8f);
         var min = new Vector2(MathF.Round(leftMiddle.X), MathF.Round(leftMiddle.Y) - half);
         var w = MathF.Round(ImGui.CalcTextSize(count.ToString()).X + P(8f));
-        Fill(min, min + new Vector2(w, half * 2f), Tip.Notice, Tip.PillRadius);
+        Fill(min, min + new Vector2(w, half * 2f), Tip.Notice, Tip.TagRadius);
         TextIn(min, min + new Vector2(w, half * 2f), count.ToString(), Tip.Carbon);
     }
 
@@ -973,7 +973,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         }
         rowRight -= P(8f);
 
-        var size = new Vector2(P(187f), P(17f));
+        var size = new Vector2(P(188f), P(16f));
         var at = Place(size.X, size.Y, P(8f));
         ImGui.SetCursorScreenPos(new Vector2(at.X, rowMin.Y));
         ImGui.InvisibleButton("##curseur", new Vector2(size.X, H));
@@ -1044,7 +1044,7 @@ internal abstract class SettingsPanel : Window, IDisposable
     {
         using var font = Tip.Fonts.Push(true, P(16f));
         var widths = items.Select(i => MathF.Round(ImGui.CalcTextSize(i).X + P(24f))).ToArray();
-        var size = new Vector2(widths.Sum() + items.Count + 1f, P(26f));
+        var size = new Vector2(widths.Sum() + items.Count + 1f, P(28f));
         var min = Place(size.X, size.Y, P(8f));
         var x = min.X + 1f;
         var picked = -1;
@@ -1098,7 +1098,7 @@ internal abstract class SettingsPanel : Window, IDisposable
         if (!Begin(label, help, on, value != initial, () => set(initial))) return;
         var text = value >= 0 && value < items.Count ? items[value] : "";
         var width = MathF.Min(MathF.Round(ImGui.CalcTextSize(text).X + P(46f)), P(300f));
-        var size = new Vector2(width, P(26f));
+        var size = new Vector2(width, P(28f));
         var min = Place(size.X, size.Y, P(8f));
         ImGui.SetCursorScreenPos(min);
         var menu = "##liste" + label;
@@ -1137,7 +1137,7 @@ internal abstract class SettingsPanel : Window, IDisposable
     /// <summary>Le rectangle de couleur d'une ligne, qui ouvre la palette.</summary>
     protected void Swatch(string id, Vector4 value, bool alpha, Action<Vector4> set)
     {
-        var size = new Vector2(P(51f), P(19f));
+        var size = new Vector2(P(52f), P(20f));
         var min = Place(size.X, size.Y, P(8f));
         ImGui.SetCursorScreenPos(min);
         if (ImGui.InvisibleButton(id, size)) ImGui.OpenPopup(id + "palette");

@@ -14,7 +14,7 @@ namespace BetterChat.Windows;
 
 /// <summary>
 /// Infobulles et menus communs à tous les plugins, dans le style « catalogue industriel » : fond carbone, angles droits,
-/// filets d'un pixel, texte Inter normal (fin pour le secondaire), une seule couleur (l'ambre) réservée à ce qui demande une action. Infobulles et
+/// filets d'un pixel, texte Inter normal (gris pour le secondaire), une seule couleur (l'ambre) réservée à ce qui demande une action. Infobulles et
 /// menus ont la même anatomie : un titre, un filet, puis des lignes séparées par des filets plus légers, chacune avec
 /// une icône grise, un trait « | » et le texte. Dans un menu, la ligne survolée s'éclaire à peine : le plein clair est réservé à ce qui est actif.
 /// Toutes les mesures suivent la taille du texte affiché.
@@ -109,8 +109,11 @@ public static class Tip
     /// <summary>Arrondi des petites cases à cocher.</summary>
     internal static float CheckRadius => Soft ? 3f * S : 0f;
 
-    /// <summary>Étiquettes, notifications et interrupteurs : ImGui limite l'arrondi à la moitié de la hauteur.</summary>
+    /// <summary>Interrupteurs, pastilles et barres fines : ImGui limite l'arrondi à la moitié de la hauteur.</summary>
     internal static float PillRadius => Soft ? 999f : 0f;
+
+    /// <summary>Étiquettes et compteurs : un petit arrondi, pas une pilule.</summary>
+    internal static float TagRadius => Soft ? 4f * S : 0f;
 
     /// <summary>
     /// Les coins d'un rectangle qui touchent ceux de la fenêtre en cours. ImGui n'arrondit que le fond de la fenêtre : ce
@@ -197,22 +200,20 @@ public static class Tip
         }
     }
 
-    public static Vector2 Padding => new(U(12f), U(7f));
+    public static Vector2 Padding => new(U(12f), U(8f));
     public static Vector2 Spacing => new(U(8f), U(6f));
 
     // ------------------------------------------------------------------ Police
 
     /// <summary>
-    /// Inter, embarquée dans le plugin : normale (400) pour le texte et les titres, fine (300) pour le secondaire. Les caractères absents
-    /// (japonais, symboles du jeu) viennent de la police du jeu, fusionnée derrière.
+    /// Inter, embarquée dans le plugin : normale (400) pour tout. La fine (300) disparaissait sur le décor en petite taille :
+    /// le secondaire se distingue par le gris, plus par la graisse. Les caractères absents (japonais, symboles du jeu)
+    /// viennent de la police du jeu, fusionnée derrière.
     /// </summary>
     public static class Fonts
     {
         private static IFontAtlas? atlas;
-        private enum Face { Light, Regular }
-
-        private static readonly Dictionary<(Face Face, int Px), IFontHandle> Handles = new();
-        private static byte[]? light;
+        private static readonly Dictionary<int, IFontHandle> Handles = new();
         private static byte[]? regular;
 
         private static readonly ushort[] Ranges =
@@ -229,7 +230,6 @@ public static class Tip
         public static void Init(IFontAtlas fontAtlas)
         {
             atlas = fontAtlas;
-            light = Load("Inter-Light.ttf");
             regular = Load("Inter-Regular.ttf");
         }
 
@@ -242,16 +242,17 @@ public static class Tip
             return memory.ToArray();
         }
 
-        /// <summary>La police à cette taille, ou null le temps que Dalamud la prépare.</summary>
-        public static IFontHandle? Get(bool isRegular, float px) => Get(isRegular ? Face.Regular : Face.Light, px);
-
-        private static IFontHandle? Get(Face face, float px)
+        /// <summary>
+        /// La police à cette taille, ou null le temps que Dalamud la prépare. <paramref name="isRegular"/> est gardé pour
+        /// le code des plugins : la police est toujours la normale.
+        /// </summary>
+        public static IFontHandle? Get(bool isRegular, float px)
         {
             if (atlas == null) return null;
             var size = (int)MathF.Round(Math.Clamp(px, 8f, 64f));
-            if (!Handles.TryGetValue((face, size), out var handle))
+            if (!Handles.TryGetValue(size, out var handle))
             {
-                var data = face == Face.Regular ? regular : light;
+                var data = regular;
                 handle = atlas.NewDelegateFontHandle(e => e.OnPreBuild(tk =>
                 {
                     if (data == null)
@@ -266,12 +267,12 @@ public static class Tip
                         PixelSnapH = true,
                         OversampleH = 2,
                         OversampleV = 1,
-                    }, face == Face.Regular ? "Inter Regular" : "Inter Light");
+                    }, "Inter Regular");
                     // Seulement ce qu'Inter n'a pas : japonais, pleine chasse et symboles du jeu.
                     tk.AddGameGlyphs(new GameFontStyle(GameFontFamily.Axis, size), GameRanges, font);
                     tk.Font = font;
                 }));
-                Handles[(face, size)] = handle;
+                Handles[size] = handle;
             }
             return handle.Available ? handle : null;
         }
@@ -410,7 +411,7 @@ public static class Tip
 
     /// <summary>
     /// Remplace ImGui.SetTooltip. S'il y a plusieurs lignes, la première sert de titre et les autres de lignes. Les
-    /// aides de clic ou de raccourci (« Clic : … », « Ctrl + clic : … ») ne sont plus affichées.
+    /// aides de clic ou de raccourci (« Clic : … », « Ctrl + clic : … ») passent à la fin, en gris.
     /// </summary>
     public static void Show(string text)
     {
@@ -418,28 +419,37 @@ public static class Tip
             return;
 
         var content = new List<string>();
+        var hints = new List<string>();
         foreach (var raw in text.Replace("\r", string.Empty).Split('\n'))
         {
             var line = raw.Trim();
-            if (line.Length > 0 && !IsHint(line))
-                content.Add(line);
+            if (line.Length > 0)
+                (IsHint(line) ? hints : content).Add(line);
         }
-        if (content.Count == 0)
+        if (content.Count + hints.Count == 0)
             return;
 
         using (Begin())
         {
-            if (content.Count == 1)
+            if (content.Count == 1 && hints.Count == 0)
             {
                 ImGui.TextUnformatted(content[0]);
                 return;
             }
-            Title(content[0]);
+            if (content.Count > 1)
+                Title(content[0]);
+            else if (content.Count == 1)
+            {
+                ImGui.TextUnformatted(content[0]);
+                rows = 1;
+            }
             for (var i = 1; i < content.Count; i++)
             {
                 RowRule();
                 ImGui.TextUnformatted(content[i]);
             }
+            foreach (var hint in hints)
+                Note(hint);
         }
     }
 
@@ -571,7 +581,7 @@ public static class Tip
     /// <summary>Trait vertical « | » entre la colonne des icônes et le texte, avec le même écart de chaque côté.</summary>
     private static void Bar(float middle)
     {
-        var gap = U(7f);
+        var gap = U(8f);
         ImGui.SameLine(0, gap);
         DrawBar(ImGui.GetWindowDrawList(), ImGui.GetCursorScreenPos().X, middle, float.MaxValue);
         ImGui.Dummy(new Vector2(1f, ImGui.GetTextLineHeight()));
@@ -662,7 +672,7 @@ public static class Tip
         return max.Y > min.Y ? (min.Y + max.Y) / 2f : ImGui.GetTextLineHeight() / 2f;
     }
 
-    /// <summary>Petite étiquette à angles droits, cerclée d'un filet ; une alerte est pleine, en ambre, texte sombre.</summary>
+    /// <summary>Petite étiquette, cerclée d'un filet ; une alerte est pleine, en ambre, texte sombre.</summary>
     public static void Pill(string text, Vector4 color)
     {
         var pad = new Vector2(U(6f), U(1f));
@@ -675,9 +685,9 @@ public static class Tip
         var tint = Calm(color, text: true);
         var alert = tint.X == Amber.X && tint.Z == Amber.Z;
         if (alert)
-            dl.AddRectFilled(min, min + size, ImGui.GetColorU32(tint), PillRadius);
+            dl.AddRectFilled(min, min + size, ImGui.GetColorU32(tint), TagRadius);
         else
-            dl.AddRect(min, min + size, ImGui.GetColorU32(tint with { W = 0.6f }), PillRadius, ImDrawFlags.None, 1f);
+            dl.AddRect(min, min + size, ImGui.GetColorU32(tint with { W = 0.6f }), TagRadius, ImDrawFlags.None, 1f);
         dl.AddText(CenterText(min, min + size, text), ImGui.GetColorU32(alert ? Carbon : tint), text);
     }
 
@@ -806,10 +816,10 @@ public static class Tip
         menuRowAbove = true;
     }
 
-    /// <summary>Titre discret d'un groupe de lignes, en petites lettres grises.</summary>
+    /// <summary>Titre discret d'un groupe de lignes, en gris.</summary>
     public static void MenuSection(string text)
     {
-        var label = text.ToLowerInvariant();
+        var label = text;
         var rowH = MathF.Round(ImGui.GetTextLineHeight() + U(6f));
         var min = ImGui.GetCursorScreenPos();
         if (menuRowAbove)
@@ -823,7 +833,7 @@ public static class Tip
 
     // Colonnes des lignes : le centre des icônes, le trait, puis le texte.
     private static float MenuIconX => MenuEdge + MathF.Round(ImGui.GetTextLineHeight() * 0.4f);
-    private static float MenuGap => U(7f);
+    private static float MenuGap => U(8f);
     private static float MenuBarX => MathF.Round(MenuIconX + ImGui.GetTextLineHeight() * 0.4f + MenuGap);
     private static float MenuTextX => MenuBarX + 1f + MenuGap;
 

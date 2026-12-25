@@ -277,7 +277,7 @@ internal static class Ui
         var width = MathF.Round(ImGui.CalcTextSize(text).X + padX * 2f);
         var min = new Vector2(MathF.Round(right - width), MathF.Round(axis) - half);
         var max = new Vector2(min.X + width, MathF.Round(axis) + half);
-        drawList.AddRectFilled(min, max, Col(Tip.Amber), Tip.PillRadius);
+        drawList.AddRectFilled(min, max, Col(Tip.Amber), Tip.TagRadius);
         drawList.AddText(Tip.CenterText(min, max, text), Col(Tip.Carbon), text);
         return width;
     }
